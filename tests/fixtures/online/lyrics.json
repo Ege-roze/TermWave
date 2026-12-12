@@ -1,0 +1,37 @@
+[
+  {
+    "id": 1,
+    "trackName": "Test Song",
+    "artistName": "Wrong artist",
+    "albumName": "Wrong album",
+    "duration": 8,
+    "syncedLyrics": "[00:00.000]Wrong first\n[00:02.000]Wrong second",
+    "plainLyrics": "Wrong first\nWrong second"
+  },
+  {
+    "id": 2,
+    "trackName": "Test Song",
+    "artistName": "Correct artist",
+    "albumName": "Original album",
+    "duration": 12,
+    "syncedLyrics": "[00:00.000]Correct first\n[00:02.000]Correct second",
+    "plainLyrics": "Correct first\nCorrect second"
+  },
+  {
+    "id": 3,
+    "trackName": "Test Song",
+    "artistName": "Plain artist",
+    "albumName": "Plain album",
+    "duration": 12,
+    "syncedLyrics": null,
+    "plainLyrics": "Plain first\nPlain second"
+  },
+  {
+    "id": 4,
+    "trackName": "Test Song",
+    "artistName": "Instrumental artist",
+    "albumName": "No vocals",
+    "duration": 12,
+    "instrumental": true
+  }
+]

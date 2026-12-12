@@ -1,0 +1,72 @@
+TermWave 0.10.0 - Windows x64
+
+Playlistler
+Playlist dugmesine tikla veya B'ye bas. Playlist olustur'u sec.
+Bir ad yaz. Sarki satirina tikla veya Space ile isaretle. Kaydet'e bas.
+Ara alanini kullanirken secimlerin korunur. Sira, secim sirasidir.
+Playlist adi hem normal hem mini modda gorunur.
+Duzenle ile adi ve sarkilari degistir. Tum sarkilar ile kutuphaneye don.
+Listeler TermWave/Playlists/playlists.json icinde saklanir.
+Playlisti silmek muzik dosyalarini silmez.
+
+Mini oynatici
+Mini V'ye tikla veya V'ye bas. Ayni terminal kare mini olur.
+Mini modda sadece L, V ve Q tuslari calisir.
+L ile ses cubugunun altinda tek satir soz acilir. Tekrar L ile kapanir.
+Zamanli sozler muzikle ilerler. Duz metinde ilk dolu satir onizlenir.
+V veya Buyut V ile normal boyuta don. Q ile programdan cik.
+Mini modda oynatma dugmelerini ve ses cubugunu fareyle kullan.
+Liste kutuphaneyi sola acar/kapatir. Tek tik sec, cift tik cal.
+Yalniz CALAN sarkinin adi sigmiyorsa akar; diger satirlar sabit kalir.
+Terminalin dis carpi dugmesi kapatir; mini gecisi V ile yapilir.
+
+Normal acilista Music/TermWave dogrudan secilir.
+Eski Music ayari otomatik olarak TermWave klasorune gecer.
+Burada yalniz TermWave icindeki sarkilar listelenir. Disaridaki sarkilar
+icin Gozat veya Sarki ekle > Bilgisayarimdan kullan.
+
+Listeyi kaydirmak secili sarkiyi ve Duraklat hedefini degistirmez.
+Uzun sarki adlari soldan kirpilmaz. Tek tik secim, cift tik calma.
+
+Sarki ekle > Bilgisayarimdan / Internetten (YouTube Music).
+Arama sonucunu kapak, sanatci, album ve sureyle sec; Indir'e bas.
+Tek sarki eklenince soz aramasi acilir. Dogru sonucu secip Soz kaydet'e bas.
+Mevcut sarkilar: listeden sec > M > Soz bul / kaydet.
+Zamanli soz varsa .lrc, yoksa .txt. Uygulama acilinca Music/TermWave olusur.
+Yeni sarkilar TermWave/Music, kapak ve sozler TermWave/Media icindedir.
+iTunes alt klasorleri icin de bu tek ortak TermWave klasoru kullanilir.
+ZIP'in tamamini cikart: bin/online klasoru indirme icin gereklidir.
+Cift tiklama, calan parca rengi ve uc satirlik soz gorunumu korunur.
+
+Ayni kaynak ornekleme hizi ve kanal sayisindaki parcalar arasinda
+kesintisiz gecis otomatik calisir. Ek ayar gerekmez. Sarki biterken sonraki
+hazir ses akisi kullanilir. Kapak, soz, baslik ve sure birlikte ilerler.
+Farkli bicimler normal gecis kullanir. Dosyanin kendi sessizligi kirpilmaz.
+
+1. TermWave aciksa kapat. ZIP'teki TermWave klasorunun icerigini mevcut
+   klasorun uzerine cikart. bin/termwave.exe VE bin/termwave_ffmpeg.dll
+   birlikte ayni paketten kullanilmali; codec ABI 3 (0.6.0 ile ayni).
+2. TermWave.cmd'yi ac. Hazir exe var; build.cmd gerekmez.
+3. Yeni ses modlari: D > Normal / Kaynak hizi / Bit-perfect > Uygula.
+   Normal: onceki gibi 48 kHz stereo, ses ayari acik.
+   Kaynak hizi: uygulama cikisi parcanin hizina uyar; ses ayari acik.
+   Bit-perfect: PCM WAV / FLAC / ALAC mono-stereo, WASAPI exclusive.
+4. Bit-perfect modda ses %100 sabittir! Acmadan once kulaklik/DAC'in
+   fiziksel ses seviyesini ayarla. MP3/AAC icin Normal veya Kaynak hizi sec.
+   Cihaz gereken bicimi desteklemiyorsa hata verir; dusuk kaliteye gecmez.
+   Normal moda donunce eski uygulama ses ayarin geri gelir.
+5. D paneli kaynak ve cikis hizini gosterir. Parca/aygit/mod degisimi
+   desteklenmiyorsa onceki calan dosya ve cikis korunmaya calisilir.
+6. Cift tikla parca cal. Enter da calar; Space duraklatir/devam ettirir.
+7. Kapak/soz: M. Normal modda L ile tam sozleri ac, L veya Esc ile kapat. Net kapak icin SIXEL destekli terminal.
+   Kayitli kapak/sozler ve ayarlar korunur: %APPDATA%\TermWave'i silme.
+8. Kulaklik yeniden baglaninca: D > Yenile > Uygula > Esc > Oynat.
+
+Arka plan fotografi ayri: ArkaPlan.cmd > fotograf sec > TermWave profilini ac.
+Kisayollar: ? | Cikis: Q veya Ctrl+C
+
+Windows x64 derlemesi tamamlandi; dogrulama ayrintilari docs/VERIFICATION.md. PCM verisi yazilim
+cikisinda birebir karsilastirildi. Fiziksel DAC/Windows bit-perfect cikisi ve
+SIXEL goruntusu gercek Windows uzerinde burada denenmedi. Goruntu
+regresyonlari terminal emulasyonunda kontrol edildi.
+Ayrintilar: README_TR.md | Devam notu: DEVAM.md

@@ -1,0 +1,319 @@
+{
+  "contents": [
+    {
+      "musicResponsiveListItemRenderer": {
+        "playlistItemData": {
+          "videoId": "TestAudio00"
+        },
+        "thumbnail": {
+          "musicThumbnailRenderer": {
+            "thumbnail": {
+              "thumbnails": [
+                {
+                  "url": "https://i.ytimg.com/vi/TestAudio00/hqdefault.jpg",
+                  "width": 480,
+                  "height": 360
+                }
+              ]
+            },
+            "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+            "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT",
+            "trackingParams": "COkCEIS_AiITCP3Dr4HLyZgDFcELcwkd3UgrmQ=="
+          }
+        },
+        "flexColumns": [
+          {
+            "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+                "runs": [
+                  {
+                    "text": "Test Song 0"
+                  }
+                ]
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+          },
+          {
+            "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+                "runs": [
+                  {
+                    "text": "Kevin MacLeod",
+                    "navigationEndpoint": {
+                      "clickTrackingParams": "CNkCEOFnGAAiEwj9w6-By8mYAxXBC3MJHd1IK5nKAQRqie9d",
+                      "browseEndpoint": {
+                        "browseId": "UCBqb0wSlWVFBnSuTI3Tcxig",
+                        "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                            "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "text": " • "
+                  },
+                  {
+                    "text": "I Feel You",
+                    "navigationEndpoint": {
+                      "clickTrackingParams": "CNkCEOFnGAAiEwj9w6-By8mYAxXBC3MJHd1IK5nKAQRqie9d",
+                      "browseEndpoint": {
+                        "browseId": "MPREb_30P7oeVDk4H",
+                        "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                            "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "text": " • "
+                  },
+                  {
+                    "text": "3:09"
+                  }
+                ],
+                "accessibility": {
+                  "accessibilityData": {
+                    "label": "Kevin MacLeod • I Feel You • 3 minutes, 9 seconds"
+                  }
+                }
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+          },
+          {
+            "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+                "runs": [
+                  {
+                    "text": "24K plays"
+                  }
+                ],
+                "accessibility": {
+                  "accessibilityData": {
+                    "label": "24 thousand plays"
+                  }
+                }
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "musicResponsiveListItemRenderer": {
+        "playlistItemData": {
+          "videoId": "TestAudio01"
+        },
+        "thumbnail": {
+          "musicThumbnailRenderer": {
+            "thumbnail": {
+              "thumbnails": [
+                {
+                  "url": "https://i.ytimg.com/vi/TestAudio01/hqdefault.jpg",
+                  "width": 480,
+                  "height": 360
+                }
+              ]
+            },
+            "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+            "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT",
+            "trackingParams": "CNgCEIS_AiITCP3Dr4HLyZgDFcELcwkd3UgrmQ=="
+          }
+        },
+        "flexColumns": [
+          {
+            "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+                "runs": [
+                  {
+                    "text": "Test Song 1"
+                  }
+                ]
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+          },
+          {
+            "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+                "runs": [
+                  {
+                    "text": "Kevin MacLeod",
+                    "navigationEndpoint": {
+                      "clickTrackingParams": "CMgCEOFnGAEiEwj9w6-By8mYAxXBC3MJHd1IK5nKAQRqie9d",
+                      "browseEndpoint": {
+                        "browseId": "UCBqb0wSlWVFBnSuTI3Tcxig",
+                        "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                            "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "text": " • "
+                  },
+                  {
+                    "text": "Aces High - Funkorama",
+                    "navigationEndpoint": {
+                      "clickTrackingParams": "CMgCEOFnGAEiEwj9w6-By8mYAxXBC3MJHd1IK5nKAQRqie9d",
+                      "browseEndpoint": {
+                        "browseId": "MPREb_g3PuHv0xwWJ",
+                        "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                            "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "text": " • "
+                  },
+                  {
+                    "text": "3:14"
+                  }
+                ],
+                "accessibility": {
+                  "accessibilityData": {
+                    "label": "Kevin MacLeod • Aces High - Funkorama • 3 minutes, 14 seconds"
+                  }
+                }
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+          },
+          {
+            "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+                "runs": [
+                  {
+                    "text": "1.1M plays"
+                  }
+                ],
+                "accessibility": {
+                  "accessibilityData": {
+                    "label": "1.1 million plays"
+                  }
+                }
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "musicResponsiveListItemRenderer": {
+        "playlistItemData": {
+          "videoId": "TestAudio02"
+        },
+        "thumbnail": {
+          "musicThumbnailRenderer": {
+            "thumbnail": {
+              "thumbnails": [
+                {
+                  "url": "https://i.ytimg.com/vi/TestAudio02/hqdefault.jpg",
+                  "width": 480,
+                  "height": 360
+                }
+              ]
+            },
+            "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+            "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT",
+            "trackingParams": "CMcCEIS_AiITCP3Dr4HLyZgDFcELcwkd3UgrmQ=="
+          }
+        },
+        "flexColumns": [
+          {
+            "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+                "runs": [
+                  {
+                    "text": "Test Song 2"
+                  }
+                ]
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+          },
+          {
+            "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+                "runs": [
+                  {
+                    "text": "Kevin MacLeod",
+                    "navigationEndpoint": {
+                      "clickTrackingParams": "CLcCEOFnGAIiEwj9w6-By8mYAxXBC3MJHd1IK5nKAQRqie9d",
+                      "browseEndpoint": {
+                        "browseId": "UCBqb0wSlWVFBnSuTI3Tcxig",
+                        "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                            "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "text": " • "
+                  },
+                  {
+                    "text": "Jingle Bells",
+                    "navigationEndpoint": {
+                      "clickTrackingParams": "CLcCEOFnGAIiEwj9w6-By8mYAxXBC3MJHd1IK5nKAQRqie9d",
+                      "browseEndpoint": {
+                        "browseId": "MPREb_vgJ6YWI4YDz",
+                        "browseEndpointContextSupportedConfigs": {
+                          "browseEndpointContextMusicConfig": {
+                            "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "text": " • "
+                  },
+                  {
+                    "text": "1:43"
+                  }
+                ],
+                "accessibility": {
+                  "accessibilityData": {
+                    "label": "Kevin MacLeod • Jingle Bells • 1 minute, 43 seconds"
+                  }
+                }
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+          },
+          {
+            "musicResponsiveListItemFlexColumnRenderer": {
+              "text": {
+                "runs": [
+                  {
+                    "text": "985K plays"
+                  }
+                ],
+                "accessibility": {
+                  "accessibilityData": {
+                    "label": "985 thousand plays"
+                  }
+                }
+              },
+              "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
