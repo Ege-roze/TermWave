@@ -34,14 +34,27 @@ void measure(Bucket& bucket, const std::vector<int>& keys, const std::vector<Bin
   bucket.score = double(count) * std::pow(high[bucket.axis]-low[bucket.axis], 2);
 }
 }
-std::string TerminalGraphics::queries(int columns, int rows) {
-  if (!queried_) { queried_ = true; columns_ = columns; rows_ = rows; return "\x1b[c\x1b[16t\x1b[?2026$p"; }
-  if (columns != columns_ || rows != rows_) {
+std::string TerminalGraphics::queries(int columns, int rows, Clock::time_point now) {
+  if (!queried_ || columns != columns_ || rows != rows_) {
+    const bool initial = !queried_;
+    queried_ = true;
+    retries_ = 2;
+    retry_after_ = now + std::chrono::milliseconds(400);
     columns_ = columns; rows_ = rows;
     // Font zoom also changes the character grid. Await fresh cell dimensions
     // instead of drawing one oversized frame over the rest of the interface.
     cell_width_ = cell_height_ = 0;
-    return "\x1b[16t";
+    return initial ? "\x1b[c\x1b[16t\x1b[?2026$p" : "\x1b[16t";
+  }
+  // A busy terminal can drop one of the initial replies, particularly on
+  // restore. Only repeat missing requests and stop on explicit legacy DA1.
+  if (retries_ && now >= retry_after_ && !available() && (!capabilities_received_ || sixel_)) {
+    --retries_;
+    retry_after_ = now + std::chrono::seconds(1);
+    std::string request;
+    if (!capabilities_received_) request += "\x1b[c";
+    if (!cell_width_ || !cell_height_) request += "\x1b[16t";
+    return request;
   }
   return {};
 }
@@ -53,8 +66,10 @@ bool TerminalGraphics::consume(std::string_view response) {
     return true;
   }
   if (response.starts_with("\x1b[?") && response.ends_with('c')) {
-    if (parameters(response.substr(3, response.size()-4), values))
+    if (parameters(response.substr(3, response.size()-4), values)) {
+      capabilities_received_ = true;
       sixel_ = values.size() > 1 && values[0] >= 60 && std::find(values.begin()+1, values.end(), 4) != values.end();
+    }
     return true;
   }
   if (response.starts_with("\x1b[6;") && response.ends_with('t')) {

@@ -177,6 +177,23 @@ void run(const tw::fs::path& root) {
   graphics.queries(100,20);
   require(!graphics.available(), "resize waits for fresh font geometry");
   require(tw::encode_sixel(*detail.image,513).empty(), "encoder output allocation bounded");
+  tw::TerminalGraphics delayed;
+  const auto t0 = tw::TerminalGraphics::Clock::now();
+  delayed.queries(100, 28, t0);
+  delayed.consume("\x1b[6;20;10t");
+  require(delayed.queries(100, 28, t0 + std::chrono::seconds(1)) == "\x1b[c", "retry missing DA1 only");
+  delayed.consume("\x1b[?61;4;22c");
+  require(delayed.available() && delayed.queries(100, 28, t0 + std::chrono::seconds(4)).empty(), "stop once ready");
+  delayed.queries(130, 28, t0);
+  for (int i : {1,2})
+    require(delayed.queries(130, 28, t0 + std::chrono::seconds(i)) == "\x1b[16t", "retry missing cell dimensions");
+  require(!delayed.available() && delayed.queries(130, 28, t0 + std::chrono::seconds(4)).empty(), "bounded retries");
+  delayed.consume("\x1b[6;24;12t");
+  require(delayed.available(), "accept late cell reply");
+  tw::TerminalGraphics legacy;
+  legacy.queries(100, 28, t0);
+  legacy.consume("\x1b[?1;4c");
+  require(legacy.queries(100, 28, t0 + std::chrono::seconds(2)).empty(), "do not keep probing a legacy terminal");
 }
 }
 int main() {

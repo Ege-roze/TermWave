@@ -1,3 +1,13 @@
+## 0.10.1 — 13 Aralık 2026
+
+- Arama ve yol alanlarında Enter’ın eklediği gizli satır sonu kaldırıldı. Arama temizlendiğinde veya klasör yeniden tarandığında seçili şarkı korunuyor.
+- Kullanıcının TermWave içinde açtığı albüm klasörleri de taranıyor. Uygulama verileri ve yarım indirmeler tarama dışında kalıyor.
+- Kütüphane, mini liste, playlist ve söz ekranı yalnızca görünen satırları hazırlıyor. Arama için her şarkının metni tarama sırasında bir kez hazırlanıyor.
+- Açık söz penceresi şarkı değişiminde yenileniyor. Aynı parça içinde elle seçilen görünüm korunuyor. Uzun ve yinelenen zaman damgalı söz dosyalarının bellek kullanımı sınırlandı.
+- Çalma durduğunda ekran daha seyrek yenileniyor. Mini modda ve dar ekranda görünmeyen spektrum hesaplanmıyor. Kapanışta klasör taramasına iptal sinyali gönderiliyor.
+- Yüksek çözünürlüklü kapak için kayıp terminal yanıtları yeniden isteniyor. Blok kapak çizimi sadeleştirildi. Pencere geçişi sırasında eski düğmeler gizliyken tıklama almıyor.
+- Terminal EXE’si ve içinden çıkan taşınabilir oynatıcı artık aynı derlemeden üretiliyor.
+
 ## 0.10.0 — 12 Aralık 2026
 
 - **Playlist** düğmesi ve **B** kısayolu kayıtlı listeleri açar. Arama, boş ve dolu kareler, seçim sayacı, ad değiştirme ve onaylı silme eklendi.

@@ -44,7 +44,7 @@ struct Playback {
         error = "Bit-perfect: mono/stereo PCM WAV, FLAC veya ALAC gerekir. MP3/AAC/float WAV icin Normal veya Kaynak hizi sec."; return false;
       }
       auto stream = std::make_unique<TrackStream>();
-      if (!stream->init(file, manager, error)) return false;
+      if (!stream->init(file, manager, error, &info)) return false;
       const auto decoded = stream->format;
       source_channels = stream->channels; source_rate = stream->rate; length = stream->length;
       if (!source.init(std::move(stream))) { error = "Ses akisi baslatilamadi."; return false; }

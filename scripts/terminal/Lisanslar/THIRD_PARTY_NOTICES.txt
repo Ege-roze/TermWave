@@ -1,0 +1,52 @@
+TermWave 0.10.1 / Windows x64 portable edition
+
+Paths to third_party, codec, scripts, src and docs in these notices refer
+to Bilesenler.zip in this directory. The runtime files are in the main
+TermWave folder and its online subfolder. Source build instructions inside
+the archive describe the developer tree only. The portable program does
+not use them. To replace a rebuilt decoder DLL, keep it beside TermWave.exe.
+
+TermWave uses libraries from the FFmpeg project under LGPLv2.1 or later.
+FFmpeg 8.0.1: https://ffmpeg.org/
+License: third_party/licenses/FFmpeg-LGPL-2.1.txt
+Complete unmodified source: third_party/ffmpeg-8.0.1.tar.xz
+Build flags and relinking instructions: scripts/build-codec.sh, docs/CODEC_BUILD.md
+The replaceable termwave_ffmpeg.dll contains the minimal FFmpeg build and
+TermWave's C ABI bridge; the bridge source is included.
+You may modify/rebuild/replace the DLL. No restriction on reverse engineering
+for debugging modifications is imposed.
+
+Other vendored dependencies: FTXUI (MIT), miniaudio (public domain / MIT-0),
+stb_image (public domain / MIT), TagLib (LGPL/MPL), utfcpp (BSL-1.0).
+Original license notices are retained with their source under third_party.
+TermWave's MIT LICENSE applies to its own code, not third-party components.
+
+FTXUI local modifications (TermWave 0.5, revised in 0.6.1):
+ScreenInteractive::SetFrameOverlay clears graphics before text, preserves a
+reserved blank image rectangle during text serialization, and paints changed
+images after text. Optional synchronized output is enabled after a terminal
+capability response. Changes are in the screen/component headers and their
+implementations; MIT notices remain.
+
+FTXUI local modification (TermWave 0.9.3): src/ftxui/dom/node.cpp uses
+the default hidden cursor for frames with no active focus target during
+window resizing, including the Microsoft terminal fallback build.
+
+miniaudio local modification (TermWave 0.6): retains the negotiated WASAPI
+valid bits per sample, separately from container width, for exact-output checks.
+Its format-negotiation algorithm and original license notices are unchanged.
+
+0.8.0 online components
+----------------------
+nlohmann/json 3.12.0: MIT. Vendored single header and LICENSE.MIT in third_party/nlohmann.
+YouTube Music web client requests: undocumented endpoint, no endorsement or affiliation.
+LRCLIB: https://lrclib.net — on-demand lyrics search; no credentials embedded.
+yt-dlp 2026.12.06: official Windows binary, Unlicense, online/yt-dlp-LICENSE.txt.
+Deno 2.9.9: official Windows x64 binary, MIT, online/Deno-LICENSE.txt.
+Pinned download URLs and release SHA256 in third_party/online-tools.json.
+FFmpeg 8.0.1 online CLI: LGPL 2.1+, statically built with LAME; no GPL/nonfree features.
+LAME 3.100: LGPL 2.0+, full source archive in third_party/lame-3.100.tar.gz.
+The complete FFmpeg source archive is already bundled. Rebuild/replace the CLI with
+scripts/build-online-codec.sh; all configure flags and linkage steps are provided.
+See online/FFmpeg-LICENSE.txt, LAME-LICENSE.txt and docs/ONLINE.md.
+The player FFmpeg bridge is separate and unchanged; only the online converter uses LAME.

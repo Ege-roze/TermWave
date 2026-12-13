@@ -31,6 +31,7 @@ int main(int argc,char** argv) {
     auto original=read(a.path); MediaStore store; std::string error;
     auto matches=parse_lyric_matches(R"([{"id":1,"trackName":"A","artistName":"Wrong","duration":80,"syncedLyrics":"[00:00.000]alpha\n[00:02.000]bravo","plainLyrics":"alpha"},{"id":2,"trackName":"A","artistName":"Correct","duration":4,"plainLyrics":"plain words"},{"id":3,"trackName":"A","syncedLyrics":"not timestamps","plainLyrics":"fallback"},{"id":4,"trackName":"A","instrumental":true},{"id":2,"trackName":"duplicate"}])");
     require(matches.size()==4 && matches[0].timed() && !matches[2].timed(),"lyric parsing");
+    require(matches[0].preview == "alpha / bravo" && matches[2].preview == "fallback", "cached lyric preview");
     require(save_lyrics(store,a,matches[0],error),"save timed");
     require(store.asset_path(a,MediaAsset::Lyrics).extension()==".lrc","timed extension");
     require(store.load(a).lyrics.timed.size()==2,"read saved timed");

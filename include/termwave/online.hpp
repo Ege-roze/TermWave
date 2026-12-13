@@ -15,6 +15,7 @@ struct LyricMatch {
   std::string title, artist, album, synced, plain;
   double duration = 0;
   bool instrumental = false;
+  std::string preview;
   bool timed() const { return !synced.empty(); }
 };
 struct MusicMatch {

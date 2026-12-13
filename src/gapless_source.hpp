@@ -11,8 +11,9 @@ struct TrackStream {
   ma_uint64 length = 0;
   std::atomic<ma_uint64> cursor{0};
   ~TrackStream() { if (initialized) ma_resource_manager_data_source_uninit(&source); }
-  bool init(const tw::fs::path& file, ma_resource_manager* manager, std::string& error) {
-    path = file; info = tw::read_audio_info(file);
+  bool init(const tw::fs::path& file, ma_resource_manager* manager, std::string& error,
+            const tw::AudioFileInfo* known_info = nullptr) {
+    path = file; info = known_info ? *known_info : tw::read_audio_info(file);
 #ifdef _WIN32
     auto result = ma_resource_manager_data_source_init_w(manager, file.c_str(), MA_RESOURCE_MANAGER_DATA_SOURCE_FLAG_STREAM, nullptr, &source);
 #else

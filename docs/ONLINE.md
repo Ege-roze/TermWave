@@ -1,11 +1,11 @@
-# TermWave 0.10.0 internet bileşenleri
+# TermWave 0.10.1 internet bileşenleri
 
 Yerel çalma C++ ses motorunda çalışır. Şarkı araması ve LRCLIB istekleri C++ iş parçacığında yapılır; Python, tarayıcı veya WebView gerekmez. Yeni internet işlemleri normal çalma sırasında da kullanılabilir.
 
 ## İşleyiş
 
 - YouTube Music ana sayfasından `INNERTUBE_CLIENT_VERSION`; `WEB_REMIX`, `hl=en`, songs filtresi `EgWKAQIIAWoKEAoQAxAEEAkQBQ==` ile `/youtubei/v1/search`. İlk 20 benzersiz video kimliği, sanatçı/albüm/süre ve kapak. Başlık ve metinler terminal kontrol karakterlerinden temizlenir. Thumbnail HTTPS hostları sınırlıdır. Google kapakları 512px istenir; diğer kaynakların mevcut resmi korunur. Bu resmî API değildir.
-- LRCLIB `/api/search?q=`; UTF-8 URL encoding, User-Agent `TermWave/0.10.0 (https://github.com/Ege-roze)`, tek arama, 400ms aralık. 429 yanıtında belirtilen süre kadar yeniden arama bekletilir. Sonuçlar süre farkına göre sıralanır, otomatik kaydedilmez. Zaman damgasız sözler için zaman üretilmez.
+- LRCLIB `/api/search?q=`; UTF-8 URL encoding, User-Agent `TermWave/0.10.1 (https://github.com/Ege-roze)`, tek arama, 400ms aralık. 429 yanıtında belirtilen süre kadar yeniden arama bekletilir. Sonuçlar süre farkına göre sıralanır, otomatik kaydedilmez. Zaman damgasız sözler için zaman üretilmez.
 - Tüm HTTP yanıtları sınırlı boyutta, TLS doğrulaması açık, yönlendirme kapalı, ağ bekleme süreleri sınırlıdır. İstekler kapanışta/iptalde sonlandırılır. Hesap çerezi veya kullanıcı şifresi okunmaz.
 - `yt-dlp.exe` shell/cmd kullanmadan argüman listesiyle çalıştırılır. Kullanıcı sorgusu işlem komutu olmaz; indirmede doğrulanmış 11 karakterli kimlikten Music URL'si kurulur. `--ignore-config`, `--no-playlist`, `--no-remote-components`, paketli Deno ve FFmpeg yolları kullanılır. Ayrı konsol açılmaz. Windows Job Object alt süreçleri iptal/kapanışta temizler.
 - MP3 dönüşümü VBR kalite 0; başlık, sanatçı, albüm yalnız yeni dosyaya yazılır. Geçici iş klasörü açık müzik klasöründeki `TermWave/.partial` altındadır. Tarama TermWave/Music içindeki şarkıları görür; Media, eski tracks ve .partial veri klasörlerini atlar. Var olan dosya hiçbir zaman üzerine yazılmaz. Tamamlanmış ses TermWave/Music içine, kapağı/sözleri ortak TermWave/Media içine kaydedilir. Açılışta bu iki klasör hazırlanır. Kimlik, müzik ana klasörüne göre göreli dosya yolundan türetilir; farklı albümlerde aynı dosya adı karışmaz. Eski 0.8.0 yan klasörleri ve APPDATA kayıtları okumada yedektir.

@@ -1,5 +1,8 @@
 #include "termwave/m4a_backend.hpp"
 #include "termwave/core.hpp"
+#ifdef TERMWAVE_SINGLE
+#include "single/resources.hpp"
+#endif
 #include "../codec/m4a_api.h"
 #include <new>
 #include <memory>
@@ -19,10 +22,16 @@ struct Api {
   decltype(&tw_m4a_seek) seek = nullptr;
   Api() {
 #ifdef _WIN32
+#ifdef TERMWAVE_SINGLE
+    fs::path library;
+    try { library = bundle::path("termwave_ffmpeg.dll"); }
+    catch (const std::exception&) { return; }
+#else
     wchar_t path[32768];
     const auto count = GetModuleFileNameW(nullptr, path, 32768);
     if (!count || count >= 32768) return;
     auto library = fs::path(path).parent_path() / L"termwave_ffmpeg.dll";
+#endif
     auto module = LoadLibraryExW(library.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!module) return;
 #define TW_BIND(name) name = reinterpret_cast<decltype(name)>(GetProcAddress(module, "tw_m4a_" #name))

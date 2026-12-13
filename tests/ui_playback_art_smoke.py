@@ -67,6 +67,8 @@ class GraphicsSession(Session):
         self.frames = collections.deque(maxlen=16)
         self.cell = (20, 10)
         self.sixel_count = 0
+        self.drop_cell_reply = kwargs.pop("drop_cell_reply", False)
+        self.dimension_requests = 0
         self.sync_depth = 0
         self.sync_frames = 0
         self.sync_supported = kwargs.pop("sync_supported", True)
@@ -112,6 +114,11 @@ class GraphicsSession(Session):
                 if sequence == "\x1b[c":
                     os.write(self.master, b"\x1b[?61;4;22c")
                 elif sequence == "\x1b[16t":
+                    self.dimension_requests += 1
+                    if self.drop_cell_reply:
+                        self.drop_cell_reply = False
+                        self.pending = self.pending[len(sequence):]
+                        continue
                     os.write(self.master, f"\x1b[6;{self.cell[0]};{self.cell[1]}t".encode())
                 elif sequence == "\x1b[?2026$p":
                     os.write(self.master, b"\x1b[?2026;2$y" if self.sync_supported else b"\x1b[?2026;0$y")
@@ -306,13 +313,19 @@ def main():
         # A SIXEL terminal without synchronized output still retains an image
         # without repainting it. A legacy text-only terminal must have clean
         # dialogs too (the reported screenshot contains block backgrounds).
-        s = GraphicsSession(executable, music, root/"no-sync", track_count=4, sync_supported=False)
+        s = GraphicsSession(executable, music, root/"no-sync", track_count=4, sync_supported=False, drop_cell_reply=True)
         try:
             s.double_click("Alpha", 36)
             s.wait_for("Caliyor: Alpha")
             check_frame(s, detailed=True)
             check_stable(s)
             assert s.sync_frames == 0
+            assert s.dimension_requests == 2, "A dropped initial cell-size reply must recover once"
+            s.drop_cell_reply = True
+            s.resize(120, 30)
+            s.pump(.6)
+            assert s.dimension_requests == 4 and s.screen.image_cells, "Lost cell-size reply on resize"
+            check_stable(s)
         finally:
             s.close()
         s = Session(executable, music, root/"text-only", track_count=4)

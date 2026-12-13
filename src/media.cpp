@@ -160,9 +160,39 @@ std::vector<fs::path> MediaStore::override_paths(const Track& track, MediaAsset 
   if(portable_) add(MediaStore(root_).asset_path(track,kind));
   return paths;
 }
+namespace {
+LyricsDocument embedded_lyrics(EmbeddedMedia& embedded) {
+  LyricsDocument lyrics;
+  if (!embedded.synced.empty()) {
+    lyrics.timed = std::move(embedded.synced);
+    lyrics.source = "Dosyanin icindeki zamanli sozler";
+  } else if (!embedded.lyrics_text.empty()) {
+    lyrics = decode_lyrics(std::span(reinterpret_cast<const unsigned char*>(embedded.lyrics_text.data()), embedded.lyrics_text.size()));
+    if (lyrics.available()) lyrics.source = "Dosyanin icindeki sozler";
+  }
+  return lyrics;
+}
+}
+LyricsDocument MediaStore::sidecar_lyrics(const Track& track) const {
+  for (const auto& path : override_paths(track, MediaAsset::Lyrics)) {
+    auto doc = lyrics_file(path);
+    if (doc.available()) { doc.source = "Ekledigin sozler"; return doc; }
+  }
+  for (const auto* extension : {".lrc", ".LRC", ".txt"}) {
+    auto path = track.path; path.replace_extension(extension);
+    auto doc = lyrics_file(path);
+    if (doc.available()) { doc.source = "Muzik klasorundeki sozler"; return doc; }
+  }
+  return {};
+}
+LyricsDocument MediaStore::load_lyrics(const Track& track) const {
+  auto doc = sidecar_lyrics(track);
+  if (doc.available()) return doc;
+  auto embedded = read_embedded_media(track.path, false);
+  return embedded_lyrics(embedded);
+}
 MediaBundle MediaStore::load(const Track& track) const {
   MediaBundle bundle;
-  auto embedded = read_embedded_media(track.path);
   for(const auto& path : override_paths(track,MediaAsset::TrackCover)) {
     bundle.artwork=load_artwork_file(path); if(bundle.artwork.loaded) break;
   }
@@ -173,6 +203,10 @@ MediaBundle MediaStore::load(const Track& track) const {
     }
     if (bundle.artwork.loaded) bundle.cover_source = "Ekledigin album kapagi";
   }
+  bundle.lyrics = sidecar_lyrics(track);
+  EmbeddedMedia embedded;
+  if (!bundle.artwork.loaded || !bundle.lyrics.available())
+    embedded = read_embedded_media(track.path, !bundle.artwork.loaded);
   for (const auto& cover : embedded.covers) {
     if (bundle.artwork.loaded) break;
     bundle.artwork = decode_artwork(cover);
@@ -183,24 +217,7 @@ MediaBundle MediaStore::load(const Track& track) const {
     if (bundle.artwork.loaded) bundle.cover_source = "Muzik klasorundeki kapak";
   }
   if (!bundle.artwork.loaded) bundle.cover_source = embedded.has_cover ? "Gomulu kapak var, gorsel okunamadi" : "Dosyada veya klasorde kapak yok";
-  for(const auto& path : override_paths(track,MediaAsset::Lyrics)) {
-    bundle.lyrics=lyrics_file(path); if(bundle.lyrics.available()) break;
-  }
-  if (bundle.lyrics.available()) bundle.lyrics.source = "Ekledigin sozler";
-  if (!bundle.lyrics.available()) {
-    for (const auto* extension : {".lrc", ".LRC", ".txt"}) {
-      auto path = track.path; path.replace_extension(extension);
-      bundle.lyrics = lyrics_file(path);
-      if (bundle.lyrics.available()) { bundle.lyrics.source = "Muzik klasorundeki sozler"; break; }
-    }
-  }
-  if (!bundle.lyrics.available() && !embedded.synced.empty()) {
-    bundle.lyrics.timed = std::move(embedded.synced); bundle.lyrics.source = "Dosyanin icindeki zamanli sozler";
-  }
-  if (!bundle.lyrics.available() && !embedded.lyrics_text.empty()) {
-    bundle.lyrics = decode_lyrics(std::span(reinterpret_cast<const unsigned char*>(embedded.lyrics_text.data()), embedded.lyrics_text.size()));
-    if (bundle.lyrics.available()) bundle.lyrics.source = "Dosyanin icindeki sozler";
-  }
+  if (!bundle.lyrics.available()) bundle.lyrics = embedded_lyrics(embedded);
   return bundle;
 }
 bool MediaStore::import_file(const Track& track, MediaAsset kind, const fs::path& source, std::string& error) const {
@@ -208,10 +225,10 @@ bool MediaStore::import_file(const Track& track, MediaAsset kind, const fs::path
   auto bytes = read_bounded(source, kind == MediaAsset::Lyrics ? 2 * 1024 * 1024 : 20 * 1024 * 1024);
   if (bytes.empty()) { error = "Dosya okunamadi, bos veya boyut sinirini asiyor."; return false; }
   if (kind == MediaAsset::Lyrics) {
-    if (!decode_lyrics(bytes).available()) { error = "Gecerli UTF-8 veya UTF-16 LRC/TXT soz dosyasi sec."; return false; }
+    const auto doc = decode_lyrics(bytes);
+    if (!doc.available()) { error = "Gecerli UTF-8 veya UTF-16 LRC/TXT soz dosyasi sec."; return false; }
     // Normalize UTF-16 imports to UTF-8 before choosing the managed extension.
     if (portable_) {
-      const auto doc = decode_lyrics(bytes);
       std::ostringstream normalized;
       if (!doc.timed.empty()) {
         for (const auto& l : doc.timed) normalized << '[' << l.ms / 60000 << ':' << std::setw(2) << std::setfill('0') << l.ms / 1000 % 60 << '.' << std::setw(3) << l.ms % 1000 << ']' << l.text << '\n';

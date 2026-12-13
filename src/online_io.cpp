@@ -1,4 +1,7 @@
 #include "termwave/online.hpp"
+#ifdef TERMWAVE_SINGLE
+#include "single/resources.hpp"
+#endif
 #include <algorithm>
 #include <array>
 #include <thread>
@@ -22,7 +25,7 @@ extern char** environ;
 namespace tw {
 namespace {
 void cancelled(std::stop_token stop) { if (stop.stop_requested()) throw std::runtime_error("Islem iptal edildi."); }
-constexpr auto agent = "TermWave/0.10.0 (https://github.com/Ege-roze)";
+constexpr auto agent = "TermWave/0.10.1 (https://github.com/Ege-roze)";
 #ifdef _WIN32
 struct Handle {
   HANDLE h = nullptr;
@@ -143,7 +146,10 @@ HttpResult http_get(const std::string& url, std::size_t limit, std::stop_token s
   cancelled(stop); return result;
 }
 fs::path online_tool(std::string name) {
-#ifdef _WIN32
+#if defined(TERMWAVE_SINGLE)
+  if (name == "ffmpeg") bundle::path("online/ffprobe.exe");
+  return bundle::path("online/" + name + ".exe");
+#elif defined(_WIN32)
   std::wstring path(32768, L'\0'); auto count = GetModuleFileNameW(nullptr, path.data(), DWORD(path.size()));
   if (!count || count == path.size()) throw std::runtime_error("Uygulama yolu okunamadi.");
   path.resize(count); return fs::path(path).parent_path() / "online" / (name + ".exe");

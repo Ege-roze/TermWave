@@ -1,6 +1,14 @@
-# TermWave 0.10.0 kontrol kaydı
+# TermWave 0.10.1 kontrol kaydı
 
-12 Aralık 2026
+13 Aralık 2026
+
+## 0.10.1 terminal sürümü
+
+- Linux Release sürümü `ctest --test-dir build --timeout 50 --output-on-failure -j4` ile 25 testin tamamını geçti. Çalma, sözler, kapak, mini mod, playlistler, arama, klavye, kaydırma ve tıklama testleri bu gruba dahil. Çevrimiçi servisler için kayıtlı test yanıtları kullanıldı.
+- Eski sürümde Enter ile kaybolan arama sonucu yeni sürümde korunuyor. `ui_selection_smoke.py` aramadan ve klasör taramasından sonra aynı şarkıya geri dönüldüğünü test ediyor. `ui_gapless_smoke.py` açık söz penceresinde sıradaki parçanın sözlerinin yüklendiğini denetliyor. İki ayrı kayıp hücre ölçüsü yanıtından sonra SIXEL çizimi geri geldi.
+- Microsoft terminal uyumluluk seçeneğiyle Linux üzerinde arayüze ve ilgili FTXUI kodlarına AddressSanitizer ve UndefinedBehaviorSanitizer uygulandı. Mini moddan gecikmeli dönüş, seçim ve kaydırma testleri geçti. LeakSanitizer bu ortamda başlatılamadığı için bellek sızıntısı denetimi tamamlanamadı.
+- 80×18 hücrelik liste testinde 10.000 kayıtla kare başına hazırlanan satır sayısı 10.000’den 18’e düştü. `tests/ui_library_benchmark.py` 124×32 Linux sanal terminalinde aynı WAV dosyasına 10.000 ad vererek arayüz sürecinin işlemci süresini ölçer. İki saniyelik örnekte boşta tek çekirdeğin yaklaşık %60,3’ü yerine %1,5’i kullanıldı. Ölçüm gerçek ses aygıtını ve Windows Terminal’in kendi yükünü içermiyor. Sonuçlar sisteme göre değişir.
+- Windows x64 uygulaması MinGW POSIX ile çapraz derlenir. `python3 scripts/verify-terminal.py` PE sürümünü ve gömülü dosyaları denetler. Fiziksel Windows 10, Windows Terminal ve WASAPI üzerinde doğrulama henüz yapılmadı.
 
 ## 0.10.0 playlistler
 

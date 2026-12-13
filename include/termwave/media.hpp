@@ -21,6 +21,7 @@ class MediaStore {
   explicit MediaStore(fs::path root) : root_(std::move(root)) {}
   static MediaStore for_library(const fs::path& folder);
   MediaBundle load(const Track& track) const;
+  LyricsDocument load_lyrics(const Track& track) const;
   bool import_file(const Track& track, MediaAsset kind, const fs::path& source, std::string& error) const;
   bool remove_override(const Track& track, MediaAsset kind, std::string& error) const;
   fs::path asset_path(const Track& track, MediaAsset kind) const;
@@ -31,5 +32,6 @@ class MediaStore {
   bool portable_ = false;
   fs::path central_;
   std::vector<fs::path> override_paths(const Track& track, MediaAsset kind) const;
+  LyricsDocument sidecar_lyrics(const Track& track) const;
 };
 }

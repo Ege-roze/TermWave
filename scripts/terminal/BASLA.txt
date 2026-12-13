@@ -1,0 +1,28 @@
+﻿TermWave 0.10.1   |   Windows x64   |   Kurulumsuz paket
+
+1. ZIP dosyasına sağ tıkla ve Tümünü ayıkla seçeneğini kullan.
+2. Çıkardığın TermWave klasöründeki TermWave.exe dosyasına çift tıkla.
+3. İlk açılışta liste boşsa Gözat ile müzik klasörünü seç veya Şarkı ekle
+   düğmesine bas. Çalmak istediğin şarkıya çift tıkla.
+
+CMake, Visual Studio, Python veya ayrı bir kodek kurman gerekmez.
+Klasörü bir bilgisayardan diğerine bütün olarak kopyala. M4A dosyaları
+için termwave_ffmpeg.dll, çevrimiçi özellikler için online klasörü
+TermWave.exe ile aynı yerde kalmalı. Yerel şarkılar çevrimdışı çalar.
+
+B   Playlistler       V   Mini / normal       L   Şarkı sözleri
+Q   Çıkış             M   Kapak ve sözler     ?   Kısayollar
+
+Kurulumsuz pakette kişisel müziklerin ve ayarların yoktur. Uygulama
+ayarlarını her bilgisayarda %APPDATA%\TermWave altında tutar. İlk açılışta
+%USERPROFILE%\Music\TermWave klasörünü kullanır. Müziklerini ve
+playlistlerini taşımak için müzik klasöründeki TermWave klasörünü de
+ayrıca kopyala. Dışarıdaki şarkıların klasör yapısını koru.
+
+ArkaPlan.cmd isteğe bağlıdır. Windows Terminal kullanıyorsan uygulama
+klasörünü kalıcı yerine taşıdıktan sonra bu dosyayı çalıştırıp görsel seç.
+Windows Terminal'i yeniden açıp TermWave profilini seç. Uygulama klasörünü
+taşırsan profili yeniden oluştur. Standart açılış için bu adım gerekmez.
+
+Lisanslar klasöründeki dosyalar bilgi ve kaynak dağıtımı içindir.
+Programı çalıştırmak için oradaki arşivi açmana gerek yoktur.

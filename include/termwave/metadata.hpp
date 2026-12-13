@@ -15,5 +15,5 @@ struct EmbeddedMedia {
 };
 // Source audio is always opened read-only. Missing or malformed tags retain filename fallbacks.
 void read_track_tags(Track& track);
-EmbeddedMedia read_embedded_media(const fs::path& path);
+EmbeddedMedia read_embedded_media(const fs::path& path, bool include_covers = true);
 }

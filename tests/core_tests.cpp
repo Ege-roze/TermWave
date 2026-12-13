@@ -37,6 +37,10 @@ void core_tests(const tw::fs::path& root) {
   require(tw::active_lyric(lines, 100) == 2, "last lyric remains");
   require(tw::parse_lrc("[offset:-250]\n[00:00]a")[0].ms == 250, "negative offset delays lyrics");
   require(tw::parse_lrc("not a lyric\n[bad]\n").empty(), "malformed lyrics ignored");
+  require(tw::parse_lrc("[00:01]First\r\n[00:02]Second\r\n").at(0).text == "First", "strip Windows line endings");
+  std::string many;
+  for (int i = 0; i < 800; ++i) many += "[00:01]";
+  require(tw::parse_lrc(many + std::string(8000, 'a')).empty(), "bound repeated timestamp expansion");
   auto folder = root / tw::from_utf8("Müzik 空");
   tw::fs::create_directories(folder / "nested");
   std::ofstream(folder / tw::from_utf8("Şarkıcı - Şarkı.MP3")) << "not real audio";
@@ -48,6 +52,17 @@ void core_tests(const tw::fs::path& root) {
   require(tw::filter_tracks(library.tracks, "Şarkı").size() == 1, "UTF8 exact search");
   require(tw::filter_tracks(library.tracks, "şARKI").size() == 1, "Turkish case-insensitive search");
   require(tw::filter_tracks(library.tracks, "nothing").empty(), "empty filter");
+  for (const auto& sub : {"Rock", ".partial", "Music", "Media", "Playlists", "albums", "tracks"}) {
+    auto subdir = root / "TermWave" / sub;
+    tw::fs::create_directories(subdir);
+    std::ofstream(subdir / "Track.mp3") << "test";
+  }
+  auto managed = tw::scan_library(root / "TermWave");
+  require(managed.tracks.size() == 2 && managed.tracks[1].path.parent_path().filename() == "Rock",
+          "user album folders scanned, internal folders skipped");
+  std::stop_source stopped;
+  stopped.request_stop();
+  require(tw::scan_library(root / "TermWave", stopped.get_token()).tracks.empty(), "cancel pending folder scan");
   require(!tw::scan_library(root / "missing").error.empty(), "missing folder reports error");
   tw::Preferences prefs{folder, 42, tw::Repeat::All, true};
   prefs.output_device = "WASAPI:Kulaklık \\\"test\\\" 空"; prefs.exclusive = true;

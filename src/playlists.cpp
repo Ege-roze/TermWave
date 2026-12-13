@@ -182,10 +182,10 @@ std::optional<std::size_t> TrackSequence::previous(std::size_t current) {
 
 std::vector<std::size_t> TrackSequence::filter(const std::vector<Track>& tracks, const std::string& query) const {
   if (query.empty()) return tracks_;
-  std::vector<bool> matches(tracks.size());
-  for (auto i : filter_tracks(tracks, query)) matches[i] = true;
+  const auto key = search_key(query);
   std::vector<std::size_t> result;
-  for (auto i : tracks_) if (matches[i]) result.push_back(i);
+  result.reserve(tracks_.size());
+  for (auto i : tracks_) if (i < tracks.size() && tracks[i].matches(key)) result.push_back(i);
   return result;
 }
 }

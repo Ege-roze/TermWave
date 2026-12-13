@@ -161,8 +161,19 @@ std::vector<LyricMatch> parse_lyric_matches(std::string_view text) {
     m.title = clean_text(str(row, "trackName")); m.artist = clean_text(str(row, "artistName")); m.album = clean_text(str(row, "albumName"));
     m.duration = number(row, "duration"); m.instrumental = row.contains("instrumental") && row["instrumental"] == true;
     m.synced = str(row, "syncedLyrics", 2*1024*1024); m.plain = str(row, "plainLyrics", 2*1024*1024);
-    if (parse_lrc(m.synced).empty()) m.synced.clear();
+    const auto lines = parse_lrc(m.synced);
+    if (lines.empty()) m.synced.clear();
+    else {
+      m.preview = lines[0].text;
+      if (lines.size() > 1) m.preview += " / " + lines[1].text;
+    }
     if (!m.plain.empty() && !decode_lyrics(std::span(reinterpret_cast<const unsigned char*>(m.plain.data()),m.plain.size())).available()) m.plain.clear();
+    if (!m.timed()) m.preview = clean_text(m.plain);
+    if (m.preview.size() > 220) {
+      std::size_t cut = 220;
+      while (cut && (static_cast<unsigned char>(m.preview[cut]) & 0xc0) == 0x80) --cut;
+      m.preview.resize(cut);
+    }
     if (!m.title.empty()) result.push_back(std::move(m));
   }
   return result;

@@ -70,17 +70,32 @@ bool prepare_storage(const fs::path& library_folder, std::string& error) {
   }
   error.clear(); return true;
 }
-Library scan_library(const fs::path& folder) {
+namespace {
+std::string indexed_text(const Track& t) {
+  return search_key(t.title + " " + t.artist + " " + t.album + " " + utf8(t.path.filename()));
+}
+}
+bool Track::matches(std::string_view normalized_query) const {
+  if (normalized_query.empty()) return true;
+  if (search_text.empty()) return indexed_text(*this).contains(normalized_query);
+  return search_text.contains(normalized_query);
+}
+Library scan_library(const fs::path& folder, std::stop_token stop) {
   Library result;
   std::error_code ec;
   if (!fs::is_directory(folder, ec)) { result.error = "Muzik klasoru bulunamadi: " + clean_text(utf8(folder)); return result; }
   fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end;
   if (ec) { result.error = "Klasor okunamadi: " + ec.message(); return result; }
   for (; it != end; it.increment(ec)) {
+    if (stop.stop_requested()) return {};
     if (ec) { ++result.skipped; ec.clear(); continue; }
     std::error_code entry_error;
-    if (it->is_directory(entry_error) && lower_ascii(utf8(it->path().parent_path().filename())) == "termwave" &&
-        lower_ascii(utf8(it->path().filename())) != "music") { it.disable_recursion_pending(); continue; }
+    if (it->is_directory(entry_error) && lower_ascii(utf8(it->path().parent_path().filename())) == "termwave") {
+      const auto name = lower_ascii(utf8(it->path().filename()));
+      if (name == ".partial" || name == "media" || name == "playlists" || name == "albums" || name == "tracks")
+        it.disable_recursion_pending();
+      continue;
+    }
     if (!it->is_regular_file(entry_error)) { if (entry_error) ++result.skipped; continue; }
     const auto extension = lower_ascii(utf8(it->path().extension()));
     if (extension != ".mp3" && extension != ".flac" && extension != ".wav" && extension != ".m4a") continue;
@@ -89,17 +104,20 @@ Library scan_library(const fs::path& folder) {
       track.artist = track.title.substr(0, split); track.title.erase(0, split + 3);
     }
     read_track_tags(track);
+    track.search_text = indexed_text(track);
     result.tracks.push_back(std::move(track));
   }
   if (ec) ++result.skipped;
-  std::sort(result.tracks.begin(), result.tracks.end(), [](const auto& a, const auto& b) { return utf8(a.path) < utf8(b.path); });
+  if (stop.stop_requested()) return {};
+  std::sort(result.tracks.begin(), result.tracks.end(), [](const auto& a, const auto& b) { return a.path.native() < b.path.native(); });
   return result;
 }
 std::vector<std::size_t> filter_tracks(const std::vector<Track>& tracks, std::string query) {
   query = search_key(std::move(query));
   std::vector<std::size_t> result;
+  result.reserve(tracks.size());
   for (std::size_t i = 0; i < tracks.size(); ++i)
-    if (search_key(tracks[i].title + " " + tracks[i].artist + " " + tracks[i].album + " " + utf8(tracks[i].path.filename())).find(query) != std::string::npos) result.push_back(i);
+    if (tracks[i].matches(query)) result.push_back(i);
   return result;
 }
 std::vector<Lyric> parse_lrc(std::string_view content) {
@@ -107,11 +125,13 @@ std::vector<Lyric> parse_lrc(std::string_view content) {
   if (content.size() > 2 * 1024 * 1024) return result;
   std::istringstream input{std::string(content)};
   std::string line;
-  const std::regex timestamp(R"(\[(\d{1,5}):(\d{2})(?:[.:](\d{1,3}))?\])");
-  const std::regex offset_re(R"(\[offset:([+-]?\d{1,9})\])", std::regex::icase);
+  static const std::regex timestamp(R"(\[(\d{1,5}):(\d{2})(?:[.:](\d{1,3}))?\])");
+  static const std::regex offset_re(R"(\[offset:([+-]?\d{1,9})\])", std::regex::icase);
+  std::size_t text_budget = 4 * 1024 * 1024;
   std::int64_t offset = 0;
   while (std::getline(input, line)) {
-    if (line.size() > 16384) continue;
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    if (line.size() > 16384 || !line.contains('[')) continue;
     std::smatch match;
     if (std::regex_search(line, match, offset_re)) { offset = std::stoll(match[1].str()); continue; }
     std::vector<std::int64_t> stamps;
@@ -125,7 +145,12 @@ std::vector<Lyric> parse_lrc(std::string_view content) {
       stamps.push_back((std::stoll(m[1].str()) * 60 + seconds) * 1000 + std::stoll(fraction));
       text_start = static_cast<std::size_t>(m.position() + m.length());
     }
-    for (auto ms : stamps) result.push_back({ms, clean_text(line.substr(text_start))});
+    if (stamps.empty()) continue;
+    // A single text can have many time tags. Bound the expanded result too.
+    const auto phrase = clean_text(line.substr(text_start));
+    if (stamps.size() + result.size() > 10000 || phrase.size() > text_budget / stamps.size()) return {};
+    text_budget -= stamps.size() * phrase.size();
+    for (auto ms : stamps) result.push_back({ms, phrase});
   }
   // LRC positive offset means lyrics should be displayed earlier.
   for (auto& item : result) item.ms = std::max<std::int64_t>(0, item.ms - offset);
@@ -228,8 +253,13 @@ std::optional<std::size_t> PlaybackOrder::previous(std::size_t size, std::size_t
 std::array<float, band_count> spectrum(const std::array<float, fft_size>& pcm, float rate) {
   if (!std::isfinite(rate) || rate <= 80) return {};
   std::array<std::complex<float>, fft_size> values{};
-  for (std::size_t i = 0; i < fft_size; ++i)
-    values[i] = pcm[i] * (0.5f - 0.5f * std::cos(2.f * std::numbers::pi_v<float> * float(i) / float(fft_size - 1)));
+  static const auto window = [] {
+    std::array<float, fft_size> w{};
+    for (std::size_t i = 0; i < fft_size; ++i)
+      w[i] = 0.5f - 0.5f * std::cos(2.f * std::numbers::pi_v<float> * float(i) / float(fft_size - 1));
+    return w;
+  }();
+  for (std::size_t i = 0; i < fft_size; ++i) values[i] = pcm[i] * window[i];
   for (std::size_t i = 1, j = 0; i < fft_size; ++i) {
     std::size_t bit = fft_size >> 1;
     for (; j & bit; bit >>= 1) j ^= bit;

@@ -11,6 +11,7 @@
 #include "termwave/terminal_window.hpp"
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/component_options.hpp>
+#include <ftxui/component/loop.hpp>
 #include <ftxui/component/screen_interactive.hpp>
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/terminal.hpp>
@@ -18,7 +19,6 @@
 #include <chrono>
 #include <future>
 #include <iostream>
-#include <thread>
 #include <utility>
 #include <mutex>
 #include <map>
@@ -26,24 +26,41 @@ namespace tw {
 namespace {
 using namespace ftxui;
 Color tint(Pixel p) { return Color::RGB(p.r, p.g, p.b); }
+// One layout node per block cover. On older terminals building a text node
+// plus two color decorators for every half-block dominated the layout.
+class BlockCover final : public Node {
+ public:
+  BlockCover(const Artwork& art, int rows) : art_(art), rows_(rows) {}
+  void ComputeRequirement() override {
+    requirement_.min_x = 2 * rows_;
+    requirement_.min_y = rows_;
+  }
+  void Render(Screen& screen) override {
+    const auto clip = Box::Intersection(box_, screen.stencil);
+    const int side = rows_ * 2;
+    for (int y = clip.y_min; y <= clip.y_max && y < box_.y_min + rows_; ++y) {
+      const int offset = 2 * (y - box_.y_min);
+      const int top = offset * Artwork::height / side * Artwork::width;
+      const int bottom = (offset + 1) * Artwork::height / side * Artwork::width;
+      for (int x = clip.x_min; x <= clip.x_max && x < box_.x_min + side; ++x) {
+        const int column = (x - box_.x_min) * Artwork::width / side;
+        auto& cell = screen.PixelAt(x, y);
+        cell.character = "▀";
+        cell.foreground_color = tint(art_.pixels[top + column]);
+        cell.background_color = tint(art_.pixels[bottom + column]);
+      }
+    }
+  }
+ private:
+  const Artwork& art_;
+  int rows_;
+};
 Element cover_view(const Artwork& art, int rows) {
-  const int pixels = rows * 2;
   if (!art.loaded && rows < 3) return text("kapak gorseli yok") | dim | center | size(HEIGHT, EQUAL, rows);
   if (!art.loaded) return vbox({filler(), text("T E R M W A V E") | bold | center,
     text("~  ~~~  ~~~~~  ~~~  ~") | color(tint(art.accent)) | center,
     text("kapak gorseli yok") | dim | center, filler()}) | size(WIDTH, EQUAL, 32) | size(HEIGHT, EQUAL, rows);
-  Elements image_rows;
-  for (int y = 0; y < pixels; y += 2) {
-    Elements cells;
-    for (int x = 0; x < pixels; ++x) {
-      const int source_x = x * Artwork::width / pixels;
-      const int top = (y * Artwork::height / pixels) * Artwork::width + source_x;
-      const int bottom = ((y + 1) * Artwork::height / pixels) * Artwork::width + source_x;
-      cells.push_back(text("▀") | color(tint(art.pixels[top])) | bgcolor(tint(art.pixels[bottom])));
-    }
-    image_rows.push_back(hbox(std::move(cells)));
-  }
-  return vbox(std::move(image_rows));
+  return std::make_shared<BlockCover>(art, rows);
 }
 Element spectrum_view(const std::array<float, band_count>& bands, Color accent, int height) {
   Elements rows;
@@ -122,6 +139,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
   Playlists playlists;
   std::optional<std::size_t> active_playlist;
   std::future<Library> scanning;
+  std::stop_source scan_stop;
   fs::path pending_folder;
   std::optional<std::size_t> current;
   std::vector<std::size_t> visible;
@@ -155,7 +173,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
   TerminalWindow terminal_window;
   bool mini_mode = false, mini_list = false, mini_lyrics = false;
   int mini_player_columns = 44;
-  std::vector<MarqueeState> row_marquees;
+  MarqueeState playing_marquee;
   MarqueeState mini_title_marquee;
   bool end_handled = false, show_help = false;
   int modal = 0;
@@ -169,7 +187,8 @@ int run_ui(Preferences prefs, AudioMode mode) {
       cover_box.x_max-cover_box.x_min+1, cover_box.y_max-cover_box.y_min+1}, reset);
     ScreenInteractive::FrameOverlay output;
     output.before_text = std::move(frame.before_text);
-    output.after_text = std::exchange(graphics_queries, {}) + frame.after_text;
+    if (graphics_queries.empty()) output.after_text = std::move(frame.after_text);
+    else output.after_text = std::exchange(graphics_queries, {}) + frame.after_text;
     if (frame.preserve) {
       const auto& b = *frame.preserve;
       output.preserve = Box{b.x, b.x+b.columns-1, b.y, b.y+b.rows-1};
@@ -185,6 +204,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
   std::optional<std::size_t> panel_active_lyric;
   std::string lyrics_title, lyrics_source;
   int lyric_selected = 0;
+  LibraryViewport lyric_view;
   struct LibraryClick {
     fs::path path;
     std::chrono::steady_clock::time_point time;
@@ -194,16 +214,27 @@ int run_ui(Preferences prefs, AudioMode mode) {
   };
   std::optional<LibraryClick> last_library_click;
   std::uint64_t mouse_press_serial = 0;
+  auto selected_track = [&]() -> std::optional<std::size_t> {
+    if (selected < 0 || static_cast<std::size_t>(selected) >= visible.size()) return {};
+    return visible[selected];
+  };
+  auto reveal_track = [&](std::optional<std::size_t> index) {
+    if (!index) return;
+    const auto it = std::find(visible.begin(), visible.end(), *index);
+    if (it == visible.end()) return;
+    selected = static_cast<int>(it - visible.begin());
+    library_view.reveal_selection = true;
+  };
   auto rebuild = [&] {
     last_library_click.reset();
     library_view.reveal_selection = true;
     visible = order.filter(library.tracks, query); entries.clear();
+    entries.reserve(visible.size());
     for (auto index : visible) {
       const auto& t = library.tracks[index];
-      entries.push_back((current && *current == index ? "▶ " : "  ") + t.title + "  ·  " + t.artist);
+      entries.push_back(t.title + "  ·  " + t.artist);
     }
     selected = std::clamp(selected, 0, std::max(0, static_cast<int>(entries.size()) - 1));
-    row_marquees.clear(); row_marquees.resize(entries.size());
   };
   std::optional<std::size_t> planned_next;
   bool plan_ready = false;
@@ -220,9 +251,9 @@ int run_ui(Preferences prefs, AudioMode mode) {
     if (folder_text.empty()) { status = "Muzik klasorunun tam yolunu yaz."; return; }
     reset_plan();
     pending_folder = path_input(folder_text);
-    scanning = std::async(std::launch::async, [path = pending_folder] {
-      auto found=scan_library(path);
-      if(found.error.empty()) prepare_storage(path,found.storage_warning);
+    scanning = std::async(std::launch::async, [path = pending_folder, stop = scan_stop.get_token()] {
+      auto found=scan_library(path, stop);
+      if(!stop.stop_requested() && found.error.empty()) prepare_storage(path,found.storage_warning);
       return found;
     });
     status = "Klasor taraniyor...";
@@ -232,9 +263,19 @@ int run_ui(Preferences prefs, AudioMode mode) {
     current = index; end_handled = false; order.remember(index);
     active_media = {}; refresh_media();
     status = "Caliyor: " + library.tracks[index].title;
-    rebuild();
-    auto it = std::find(visible.begin(), visible.end(), index);
-    if (it != visible.end()) selected = static_cast<int>(it-visible.begin());
+    last_library_click.reset();
+    playing_marquee = {};
+    mini_title_marquee = {};
+    reveal_track(index);
+    if (modal == 2) {
+      panel_timed_lyrics.clear();
+      all_lyrics = {"Sozler yukleniyor..."};
+      lyrics_track_path = library.tracks[index].path;
+      lyrics_title = library.tracks[index].title;
+      lyrics_source.clear();
+      lyric_selected = 0;
+      lyric_view = {};
+    }
   };
   auto play = [&](std::size_t index) {
     if (index >= library.tracks.size()) return;
@@ -261,6 +302,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     return state.focused ? label | inverted : label;
   };
   auto folder_options = InputOption::Default();
+  folder_options.multiline = false;
   folder_options.on_enter = load_folder;
   auto folder_input = Input(&folder_text, "C:\\Users\\...\\Music", folder_options);
   auto load_button = Button("Klasoru ac", load_folder, button_style);
@@ -270,6 +312,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     if (chosen.path) { folder_text = utf8(*chosen.path); load_folder(); }
   }, button_style);
   auto search_options = InputOption::Default();
+  search_options.multiline = false;
   search_options.on_change = [&] { selected = 0; rebuild(); };
   search_options.on_enter = [&] { menu->TakeFocus(); };
   auto search = Input(&query, "Parca veya sanatci ara...", search_options);
@@ -280,7 +323,9 @@ int run_ui(Preferences prefs, AudioMode mode) {
       static_cast<std::size_t>(state.index) < visible.size() && *current == visible[state.index];
     const bool focused = state.active && menu->Focused() && !modal && !show_help;
     const std::string prefix = playing ? "▶ " : "  ";
-    auto e = hbox({text(prefix), marquee(state.label.substr(prefix.size()), row_marquees[state.index], !playing || modal || show_help) | flex});
+    auto label = playing ? marquee(state.label, playing_marquee, modal || show_help || !audio.playing())
+                         : text(state.label);
+    auto e = hbox({text(prefix), label | flex});
     if (focused) e |= bgcolor(playing ? Color::GrayDark : Color::GrayLight);
     if (playing) e = e | bold | color(tint(art.accent));
     else if (focused) e |= color(Color::Black);
@@ -346,7 +391,9 @@ int run_ui(Preferences prefs, AudioMode mode) {
     screen.ForceHandleCtrlC(false); screen.ForceHandleCtrlZ(false);
     mini_mode = true; mini_list = false; last_library_click.reset(); mini_toggle->TakeFocus();
   };
-  auto asset_input = Input(&asset_input_text, "Istege bagli: dosya yolunu buraya yapistir");
+  auto single_line = InputOption::Default();
+  single_line.multiline = false;
+  auto asset_input = Input(&asset_input_text, "Istege bagli: dosya yolunu buraya yapistir", single_line);
   auto import_media = [&](MediaAsset kind) {
     if (!edit_track) return;
     auto path = path_input(asset_input_text);
@@ -393,6 +440,13 @@ int run_ui(Preferences prefs, AudioMode mode) {
   std::string preview_id;
   std::optional<MusicMatch> pending_preview;
   std::map<std::string, Artwork> preview_cache;
+  auto release_previews = [&] {
+    preview_stop.request_stop();
+    pending_preview.reset();
+    preview_id.clear();
+    preview_cache.clear();
+    preview_art = {};
+  };
   auto launch = [&](int kind, auto work) {
     if (online_job.valid()) return;
     online_stop = std::stop_source{}; close_when_done = false;
@@ -406,11 +460,12 @@ int run_ui(Preferences prefs, AudioMode mode) {
     });
   };
   auto close_modal = [&] {
-    preview_stop.request_stop(); pending_preview.reset();
+    release_previews();
     if (online_job.valid()) { online_stop.request_stop(); close_when_done = true; online_status = "Islem iptal ediliyor..."; return; }
     modal = 0; menu->TakeFocus();
   };
   auto begin_lyrics = [&](const Track& track) {
+    release_previews();
     lyric_target = track; lyric_duration = read_audio_info(track.path).duration;
     online_query = track.title + (track.artist == "Bilinmeyen sanatci" ? "" : " " + track.artist);
     lyric_matches.clear(); lyric_entries.clear(); match_selected = 0;
@@ -428,6 +483,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
   auto editor = Container::Vertical({Container::Horizontal({track_cover_button, album_cover_button, add_lyrics_button}), asset_input,
     Container::Horizontal({clear_track_button, clear_album_button, clear_lyrics_button}), find_lyrics_button, close_editor_button});
   auto open_editor = [&] {
+    if (scanning.valid()) { status = "Klasor taramasi devam ediyor..."; return; }
     if (visible.empty() || selected < 0 || static_cast<std::size_t>(selected) >= visible.size()) { status = "Once listeden bir parca sec."; return; }
     edit_track = library.tracks[visible[selected]];
     edit_media = store.load(*edit_track); asset_input_text.clear();
@@ -448,24 +504,32 @@ int run_ui(Preferences prefs, AudioMode mode) {
     auto row = text((playing ? "> " : "  ") + state.label);
     return playing ? row | color(Color::White) | bold : row | dim;
   };
-  auto lyrics_menu = Menu(&all_lyrics, &lyric_selected, lyrics_options);
+  auto lyrics_menu = Make<LibraryMenu>(all_lyrics, lyric_selected, lyrics_options, lyric_view);
   auto close_lyrics_button = Button("Kapat / Esc / L", close_modal, button_style);
   auto lyrics_panel = Container::Vertical({lyrics_menu, close_lyrics_button});
-  auto open_lyrics = [&] {
-    std::optional<Track> target;
-    if (current) target = library.tracks[*current];
-    else if (!visible.empty()) target = library.tracks[visible[selected]];
-    if (!target) { status = "Once bir parca sec."; return; }
-    const auto doc = store.load(*target).lyrics;
-    if (!doc.available()) { status = "Soz bulunamadi. Listeden parcayi secip M ile soz ekle."; return; }
+  auto set_lyrics = [&](const Track& target, const LyricsDocument& doc) {
     all_lyrics.clear();
     panel_timed_lyrics = doc.timed;
-    lyrics_track_path = target->path;
+    lyrics_track_path = target.path;
     for (const auto& line : doc.timed) all_lyrics.push_back(clock_text(double(line.ms) / 1000) + "  " + line.text);
     if (doc.timed.empty()) all_lyrics = doc.plain;
-    lyrics_title = target->title;
-    lyrics_source = doc.source + (doc.timed.empty() ? " / zaman bilgisi yok" : " / zamanli");
+    lyrics_title = target.title;
+    lyrics_source = doc.available() ? doc.source + (doc.timed.empty() ? " / zaman bilgisi yok" : " / zamanli") : "";
+    if (all_lyrics.empty()) all_lyrics.emplace_back("Soz bulunamadi.");
     lyric_selected = static_cast<int>(active_lyric(doc.timed, current ? audio.position() : 0).value_or(0));
+    lyric_view = {};
+    lyric_view.top = std::max(0, lyric_selected - std::max(1, (screen.dimy() - 9) / 2));
+  };
+  auto open_lyrics = [&] {
+    const auto index = current ? current : selected_track();
+    if (!index) { status = "Once bir parca sec."; return; }
+    const auto& target = library.tracks[*index];
+    LyricsDocument other;
+    const bool cached = current && !media_job.valid();
+    if (!cached) other = store.load_lyrics(target);
+    const auto& doc = cached ? active_media.lyrics : other;
+    if (!doc.available()) { status = "Soz bulunamadi. Listeden parcayi secip M ile soz ekle."; return; }
+    set_lyrics(target, doc);
     modal = 2; lyrics_menu->TakeFocus();
   };
   auto edit_button = Button("Kapak / soz M", open_editor, button_style);
@@ -522,7 +586,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     refresh_outputs(); output_exclusive = audio.exclusive(); output_policy = static_cast<int>(audio.output_policy()); modal = 3; output_menu->TakeFocus();
   };
   auto output_button = Button("Ses aygiti D", open_outputs, button_style);
-  auto local_input = Input(&local_path, "Istege bagli: muzik dosyasinin tam yolu");
+  auto local_input = Input(&local_path, "Istege bagli: muzik dosyasinin tam yolu", single_line);
   auto local_add = Button("Bilgisayarimdan", [&] {
     if (online_job.valid()) return;
     std::vector<fs::path> files;
@@ -551,7 +615,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     music_selected = 0; online_status = "YouTube Music sarkilari araniyor...";
     launch(1, [q=online_query](OnlineResult& r, std::stop_token token, Progress) { r.music = search_music(q,token); });
   };
-  auto music_options = InputOption::Default(); music_options.on_enter = music_search;
+  auto music_options = single_line; music_options.on_enter = music_search;
   auto online_input_guard = [&](Event event) { return online_job.valid() && !event.is_mouse() && event != Event::Tab && event != Event::TabReverse && event != Event::Custom; };
   music_input = CatchEvent(Input(&online_query, "Sarki veya sanatci", music_options),online_input_guard);
   auto search_music_button = Button("Ara", music_search, button_style);
@@ -582,7 +646,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     lyric_matches.clear(); lyric_entries.clear(); match_selected=0; online_status = "Sozler araniyor...";
     launch(2, [q=online_query,length=lyric_duration](OnlineResult& r,std::stop_token token,Progress) { r.lyrics=search_lyrics(q,length,token); });
   };
-  auto match_options = InputOption::Default(); match_options.on_enter = match_search;
+  auto match_options = single_line; match_options.on_enter = match_search;
   matches_input = CatchEvent(Input(&online_query,"Sarki / sanatci adini duzeltebilirsin",match_options),online_input_guard);
   auto search_matches_button = Button("Ara",match_search,button_style);
   auto save_selected_lyrics = [&] {
@@ -614,10 +678,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     selected = 0;
     library_view.top = 0;
     rebuild();
-    if (current) {
-      const auto it = std::find(visible.begin(), visible.end(), *current);
-      if (it != visible.end()) selected = static_cast<int>(it - visible.begin());
-    }
+    reveal_track(current);
     close_modal();
     prepare_plan();
     status = current ? "Caliyor: " + library.tracks[*current].title : "Bir parca secip Enter'a bas.";
@@ -678,7 +739,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
           mini_lyrics ? hint | color(accent) : hint | dim, filler(), full_button->Render()}),
         (playlist ? vbox({text(playlist_label(playlist->name, player_width - 2)) | color(accent) | hcenter, filler()})
                   : filler()) | size(HEIGHT, EQUAL, top_padding), cover | hcenter, filler(),
-        marquee(track ? track->title : "Bir parca sec.", mini_title_marquee) | color(accent),
+        marquee(track ? track->title : "Bir parca sec.", mini_title_marquee, !audio.playing()) | color(accent),
         hbox({mini_previous->Render(), mini_toggle->Render(), mini_next->Render()}) | center,
         hbox({list_button->Render(), mini_sound | flex})};
       if (mini_lyrics) {
@@ -697,7 +758,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     if (modal == playlist_modal) return playlist_panel.component->Render();
     toggle_label = audio.playing() && !selection_differs() ? "Duraklat" : "Oynat";
     auto header = hbox({text("  TERM") | bold | color(accent), text("WAVE  ") | bold,
-      text("LOCAL MUSIC / 0.10.0") | dim, filler(), playlist_button->Render(), mini_button->Render(), dims.dimx >= 80 ? text(audio.backend()) | dim : text("")});
+      text("LOCAL MUSIC / 0.10.1") | dim, filler(), playlist_button->Render(), mini_button->Render(), dims.dimx >= 80 ? text(audio.backend()) | dim : text("")});
     auto folder_row = playlist
       ? hbox({text(" " + playlist_label(playlist->name, dims.dimx - 33)) | color(accent) | bold | flex,
               edit_playlist_button->Render(), all_songs_button->Render()})
@@ -783,7 +844,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
       panel_active_lyric = current && library.tracks[*current].path == lyrics_track_path
         ? active_lyric(panel_timed_lyrics, audio.position()) : std::nullopt;
       return dbox({result | dim, window(text(" " + lyrics_title + " "), vbox({text(lyrics_source) | dim,
-      separator(), lyrics_menu->Render() | vscroll_indicator | frame | flex, close_lyrics_button->Render()})) |
+      separator(), lyrics_menu->Render(), close_lyrics_button->Render()})) |
       size(WIDTH, EQUAL, std::max(40,dims.dimx-8)) | size(HEIGHT, EQUAL, dims.dimy-4) | clear_under | center});
     }
     if (modal == 3) {
@@ -825,17 +886,12 @@ int run_ui(Preferences prefs, AudioMode mode) {
     }
     if (modal == 6) {
       const LyricMatch* choice=match_selected>=0 && static_cast<std::size_t>(match_selected)<lyric_matches.size() ? &lyric_matches[match_selected] : nullptr;
-      std::string preview;
-      if(choice) {
-        if(choice->timed()) { auto lines=parse_lrc(choice->synced); for(std::size_t i=0;i<std::min<std::size_t>(2,lines.size());++i) { if(i) preview+=" / "; preview+=lines[i].text; } }
-        else preview=clean_text(choice->plain.substr(0,220));
-      }
       auto panel=vbox({text(lyric_target ? "Parca: " + lyric_target->title + " / " + clock_text(lyric_duration) : "") | bold,
         hbox({matches_input->Render() | flex,search_matches_button->Render()}),separator(),
         lyric_entries.empty() ? text(online_job.valid()?"Araniyor...":"Sonuc yok. Aramayi degistirebilirsin.") | dim | flex : online_lyrics_menu->Render() | vscroll_indicator | frame | flex,
         separator(),text(choice ? "Album: " + (choice->album.empty()?"Belirtilmemis":choice->album) : "Sanatciyi ve surumu kontrol ederek sec.") | dim,
         text(choice && lyric_duration>0 && choice->duration>0 && std::abs(choice->duration-lyric_duration)>2 ? "Sure farkli: bu kaydin sozleri sarkiyla uyusmayabilir." : "Zamanli soz varsa LRC; yoksa duz metin kaydedilir.") | color(choice && lyric_duration>0 && choice->duration>0 && std::abs(choice->duration-lyric_duration)>2 ? Color::Yellow : accent),
-        text(preview) | dim,paragraph(online_status) | size(HEIGHT,EQUAL,2) | color(accent),
+        text(choice ? choice->preview : "") | dim,paragraph(online_status) | size(HEIGHT,EQUAL,2) | color(accent),
         hbox({save_matches_button->Render(),close_matches_button->Render()})});
       return dbox({result | dim,window(text(" SOZ BUL / KAYDET - LRCLIB "),panel) | size(WIDTH,EQUAL,dims.dimx-4) | size(HEIGHT,EQUAL,dims.dimy-4) | clear_under | center});
     }
@@ -855,6 +911,13 @@ int run_ui(Preferences prefs, AudioMode mode) {
     return result;
   });
   auto app = CatchEvent(renderer, [&](Event event) {
+    // During a delayed restore the controls still have their old hit boxes.
+    // A click on the size warning must not activate a hidden button.
+    if (event.is_mouse() && !mini_mode && (screen.dimx() < 64 || screen.dimy() < 20)) return true;
+    if (event.is_mouse() && mini_mode && (screen.dimx() < 28 || screen.dimy() < 12)) {
+      full_button->OnEvent(event);
+      return true;
+    }
     // Other interactions break a click pair. Count every left press, including
     // buttons outside the list, so they cannot complete an old library click.
     if (event.is_mouse()) {
@@ -912,7 +975,10 @@ int run_ui(Preferences prefs, AudioMode mode) {
       }
       if (preview_job.valid() && preview_job.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         auto [id, picture]=preview_job.get();
-        if (modal == 5 && id == preview_id) { preview_art=picture; preview_cache[id]=std::move(picture); }
+        if (modal == 5 && id == preview_id && !preview_stop.stop_requested()) {
+          preview_art=picture;
+          if (picture.loaded) preview_cache[id]=std::move(picture);
+        }
       }
       if (!preview_job.valid() && pending_preview && modal == 5) {
         auto match=std::move(*pending_preview); pending_preview.reset(); preview_stop=std::stop_source{};
@@ -929,16 +995,26 @@ int run_ui(Preferences prefs, AudioMode mode) {
           else {
             // Keep current track identity across a rescan; never reuse an old numeric index.
             fs::path playing_path = current ? library.tracks[*current].path : fs::path{};
+            const auto row = selected_track();
+            const auto selected_path = row ? library.tracks[*row].path : playing_path;
             reset_plan(); library = std::move(found); current.reset();
             store=MediaStore::for_library(pending_folder);
-            for (std::size_t i = 0; i < library.tracks.size(); ++i) if (library.tracks[i].path == playing_path) current = i;
+            std::optional<std::size_t> restored;
+            for (std::size_t i = 0; i < library.tracks.size(); ++i) {
+              if (library.tracks[i].path == playing_path) current = i;
+              if (library.tracks[i].path == selected_path) restored = i;
+            }
             if (!current && audio.playing()) audio.toggle();
-            if (!current) active_media = {};
+            if (!current) {
+              active_media = {};
+              if (modal == 2) close_modal();
+            }
             refresh_media();
             playlists.load(pending_folder, library.tracks);
             active_playlist.reset();
             order.reset(library.tracks.size(), nullptr, current);
             prefs.music_folder = pending_folder; selected = 0; rebuild();
+            reveal_track(restored ? restored : current);
             status = std::to_string(library.tracks.size()) + " parca hazir. Enter ile cal.";
             if (library.skipped) status += " Okunamayan oge: " + std::to_string(library.skipped);
             if (!library.storage_warning.empty()) status += " | " + library.storage_warning;
@@ -949,13 +1025,21 @@ int run_ui(Preferences prefs, AudioMode mode) {
       if (media_job.valid() && media_job.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         try {
           auto loaded = media_job.get();
-          if (current && loaded.generation == media_generation) active_media = std::move(loaded.bundle);
-        } catch (const std::exception& e) { status = std::string("Kapak/soz okunamadi: ") + e.what(); }
+          if (current && loaded.generation == media_generation) {
+            active_media = std::move(loaded.bundle);
+            if (modal == 2 && lyrics_source.empty()) set_lyrics(library.tracks[*current], active_media.lyrics);
+          }
+        } catch (const std::exception& e) {
+          status = std::string("Kapak/soz okunamadi: ") + e.what();
+          if (!pending_media && modal == 2 && lyrics_source.empty()) all_lyrics = {"Sozler okunamadi."};
+        }
         start_media_job();
       }
       if (prefs.volume != last_volume) { audio.volume(prefs.volume); last_volume = prefs.volume; }
-      const auto fresh = audio.playing() ? spectrum(audio.samples(), static_cast<float>(audio.stream_info().render_rate)) : std::array<float, band_count>{};
-      for (std::size_t i = 0; i < bands.size(); ++i) bands[i] = std::max(fresh[i], bands[i] * .82f);
+      if (audio.playing() && !mini_mode && modal != playlist_modal && screen.dimx() >= 100 && screen.dimy() >= 20) {
+        const auto fresh = spectrum(audio.samples(), static_cast<float>(audio.stream_info().render_rate));
+        for (std::size_t i = 0; i < bands.size(); ++i) bands[i] = std::max(fresh[i], bands[i] * .82f);
+      } else bands.fill(0);
       prepare_plan();
       if (current && audio.ready() && audio.ended() && !end_handled) { end_handled = true; next(true); }
       return true;
@@ -977,23 +1061,33 @@ int run_ui(Preferences prefs, AudioMode mode) {
       return false;
     }
     if (show_help) { if (event == Event::Escape || event == Event::Character('?')) show_help = false; return true; }
-    if (event == Event::Escape) { query.clear(); rebuild(); menu->TakeFocus(); return true; }
+    if (event == Event::Escape) {
+      if (!query.empty()) {
+        auto row = selected_track();
+        query.clear();
+        rebuild();
+        reveal_track(row ? row : current);
+        if (!row) { library_view.top = 0; library_view.reveal_selection = false; }
+      }
+      menu->TakeFocus();
+      return true;
+    }
     if ((!active_playlist && folder_input->Focused()) || search->Focused()) return false;
     if (event == Event::Character('b') || event == Event::Character('B')) { open_playlists(false); return true; }
     if (event == Event::Character('v') || event == Event::Character('V')) { toggle_mini(); return true; }
     if (event == Event::Character('q') || event == Event::Character('Q')) { screen.Exit(); return true; }
     if (event == Event::Character('?')) { show_help = true; return true; }
     if (event == Event::Character('/')) { search->TakeFocus(); return true; }
-    if (event == Event::Character('o')) { if (!active_playlist) folder_input->TakeFocus(); return true; }
-    if (event == Event::Character('m')) { open_editor(); return true; }
+    if (event == Event::Character('o') || event == Event::Character('O')) { if (!active_playlist) folder_input->TakeFocus(); return true; }
+    if (event == Event::Character('m') || event == Event::Character('M')) { open_editor(); return true; }
     if (lyrics_key) { open_lyrics(); return true; }
-    if (event == Event::Character('d')) { open_outputs(); return true; }
+    if (event == Event::Character('d') || event == Event::Character('D')) { open_outputs(); return true; }
     if (event == Event::Character('a') || event == Event::Character('A')) { open_add(); return true; }
     if (event == Event::Character(' ')) { toggle(); return true; }
-    if (event == Event::Character('n')) { next(false); return true; }
-    if (event == Event::Character('p')) { previous(); return true; }
-    if (event == Event::Character('s')) { reset_plan(); prefs.shuffle = !prefs.shuffle; return true; }
-    if (event == Event::Character('r')) { cycle_repeat(); return true; }
+    if (event == Event::Character('n') || event == Event::Character('N')) { next(false); return true; }
+    if (event == Event::Character('p') || event == Event::Character('P')) { previous(); return true; }
+    if (event == Event::Character('s') || event == Event::Character('S')) { reset_plan(); prefs.shuffle = !prefs.shuffle; return true; }
+    if (event == Event::Character('r') || event == Event::Character('R')) { cycle_repeat(); return true; }
     if (event == Event::Character('+') || event == Event::Character('=') || event == Event::Character('-')) {
       if (audio.output_policy() == OutputPolicy::BitPerfect) status = "Bit-perfect: ses %100 sabit. Fiziksel aygittan ayarla veya D'den modu degistir.";
       else prefs.volume = std::clamp(prefs.volume + (event == Event::Character('-') ? -5 : 5), 0, 100);
@@ -1006,14 +1100,28 @@ int run_ui(Preferences prefs, AudioMode mode) {
     return false;
   });
   load_folder(); menu->TakeFocus();
-  std::jthread redraw([&](std::stop_token stop) {
-    while (!stop.stop_requested()) { std::this_thread::sleep_for(std::chrono::milliseconds(50)); if (!stop.stop_requested()) screen.PostEvent(Event::Custom); }
-  });
-  screen.Loop(app);
+  {
+    // FTXUI's animation listener wakes this loop even without input. Post from
+    // the UI thread, so closing a screen cannot race a background PostEvent.
+    using namespace std::chrono;
+    ftxui::Loop loop(&screen, app);
+    auto last_tick = steady_clock::now() - seconds(1);
+    while (!loop.HasQuitted()) {
+      const bool busy = audio.playing() || scanning.valid() || media_job.valid() ||
+          online_job.valid() || preview_job.valid() || pending_preview || prefs.volume != last_volume;
+      const auto interval = milliseconds(busy ? 50 : 250);
+      const auto now = steady_clock::now();
+      if (now - last_tick >= interval) {
+        last_tick = now - last_tick >= interval * 2 ? now : last_tick + interval;
+        screen.PostEvent(Event::Custom);
+      }
+      loop.RunOnceBlocking();
+    }
+  }
+  scan_stop.request_stop();
   online_stop.request_stop(); preview_stop.request_stop();
   if (online_job.valid()) online_job.wait();
   if (preview_job.valid()) preview_job.wait();
-  redraw.request_stop(); redraw.join();
   std::string error;
   if (!save_preferences(settings_path(), prefs, error)) std::cerr << "Ayarlar kaydedilemedi: " << error << '\n';
   return 0;

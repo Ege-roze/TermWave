@@ -1,4 +1,6 @@
-# TermWave 0.10.0
+# TermWave 0.10.1
+
+Tek dosya kullanıyorsan [terminal sürümü kılavuzuna](docs/TEK_EXE_TERMINAL.md) bak. [Değişiklikler](docs/CHANGELOG.md) ve [testler](docs/VERIFICATION.md) ayrı dosyalarda.
 
 Windows Terminal içinde çalışan C++23 müzik çalar. Yerel dosyalar çevrimdışı çalınır; isteğe bağlı YouTube Music araması, MP3 indirme ve LRCLIB söz seçimi vardır. Normal başlangıçta kayıtlı müzik konumunun `TermWave` klasörü açılır. Şarkılar `TermWave/Music`, kapaklar ve sözler `TermWave/Media` altında tutulur. Hazır Windows x64 uygulaması, yardımcı bileşenler ve kaynak kod bu pakettedir.
 

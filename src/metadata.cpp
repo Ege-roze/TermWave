@@ -55,14 +55,14 @@ void read_track_tags(Track& track) {
     track.tagged = !tag->isEmpty();
   } catch (...) { /* Keep the track playable even if its metadata is malformed. */ }
 }
-EmbeddedMedia read_embedded_media(const fs::path& path) {
+EmbeddedMedia read_embedded_media(const fs::path& path, bool include_covers) {
   EmbeddedMedia result;
   try {
     TagLib::FileStream stream(path.c_str(), true);
     if (!stream.isOpen()) return result;
     TagLib::FileRef ref(&stream, false);
     if (ref.isNull()) return result;
-    const auto pictures = ref.complexProperties("PICTURE");
+    const auto pictures = include_covers ? ref.complexProperties("PICTURE") : TagLib::List<TagLib::VariantMap>{};
     result.has_cover = !pictures.isEmpty();
     std::size_t total = 0;
     // Prefer front covers, but retain alternatives: malformed first covr/APIC
