@@ -72,7 +72,7 @@ def main():
             assert all(not row[left:right].strip() for row in rows[title_row+1:title_row+4]), session.text()
             buttons = rows[title_row+4]
             assert "[ Indir ]" in buttons and "Iptal / Kapat" in buttons
-            session.send("Test\r")
+            session.send("Kevin MacLeod\r")
             session.wait_for("Test Song 0")
             session.wait_for("▀")
             rows = session.screen.display

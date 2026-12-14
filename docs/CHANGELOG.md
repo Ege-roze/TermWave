@@ -1,3 +1,16 @@
+## 0.11.1 — 14 Aralık 2026
+
+- İnternetten şarkı eklerken beyaz satır, kapak ve İndir aynı kaydı izler. Fareyi satırın üzerine getirmek seçimi değiştirmez. Söz kaydederken de beyaz satır seçili sanatçıda kalır.
+- Ek aramayı İptal ile durdurunca ilk sonuçlar kullanılabilir. Esc arama ekranını kapatır.
+- Konuk sanatçının ardından gelen Remix ve Live gibi sürüm bilgileri korunur. Farklı tireler içeren video başlıkları, Official Audio etiketleri ve aynı kanaldaki tekrarlanan başlıklar daha doğru işlenir.
+- Son başarılı arama 45 saniye bellekte tutulur. Hızlı gezinirken ara satırların kapakları için gereksiz istekler azaltılır. İndirme sırasında uygun önizleme tekrar kullanılır. Müzik kaydedilmeden iptal edilen veya başarısız olan indirme kütüphaneyi yeniden taratmaz.
+
+## 0.11.0 — 14 Aralık 2026
+
+- YouTube Music'te uygun eşleşme bulunamazsa **Bunu mu arıyordunuz?** bölümünde YouTube önerileri görünür. İlk aramanın diğer kayıtları aynı listede kalır.
+- İki kaynaktan da kapak önizlemesi, MP3 indirme ve otomatik söz araması kullanılabilir. Sözleri kaydetmek için doğru kaydı seçip **Söz kaydet** düğmesine bas.
+- Ek arama iptal edilebilir. Ek aramanın başarısız olması ilk aramanın sonuçlarını silmez.
+
 ## 0.10.1 — 13 Aralık 2026
 
 - Arama ve yol alanlarında Enter’ın eklediği gizli satır sonu kaldırıldı. Arama temizlendiğinde veya klasör yeniden tarandığında seçili şarkı korunuyor.

@@ -1,8 +1,8 @@
-# TermWave 0.10.1
+# TermWave 0.11.1
 
 Tek dosya kullanıyorsan [terminal sürümü kılavuzuna](docs/TEK_EXE_TERMINAL.md) bak. [Değişiklikler](docs/CHANGELOG.md) ve [testler](docs/VERIFICATION.md) ayrı dosyalarda.
 
-Windows Terminal içinde çalışan C++23 müzik çalar. Yerel dosyalar çevrimdışı çalınır; isteğe bağlı YouTube Music araması, MP3 indirme ve LRCLIB söz seçimi vardır. Normal başlangıçta kayıtlı müzik konumunun `TermWave` klasörü açılır. Şarkılar `TermWave/Music`, kapaklar ve sözler `TermWave/Media` altında tutulur. Hazır Windows x64 uygulaması, yardımcı bileşenler ve kaynak kod bu pakettedir.
+Windows Terminal içinde çalışan C++23 müzik çalar. Yerel dosyalar çevrimdışı çalınır. İnternetten şarkı eklerken YouTube Music ve gerektiğinde YouTube üzerinde arama yapabilir, parçayı MP3 olarak indirebilir ve LRCLIB üzerinden söz seçebilirsin. Normal başlangıçta kayıtlı müzik konumunun `TermWave` klasörü açılır. Şarkılar `TermWave/Music`, kapaklar ve sözler `TermWave/Media` altında tutulur. Hazır Windows x64 uygulaması, yardımcı bileşenler ve kaynak kod bu pakettedir.
 
 ## Playlistler
 
@@ -129,13 +129,15 @@ Yazılım çıktısı, iki parçanın PCM verilerinin tek WAV içinde art arda k
 Arama çubuğunun sağındaki **Şarkı ekle** düğmesi veya **A**:
 
 - **Bilgisayarımdan:** Windows penceresinde bir veya birden fazla MP3/FLAC/WAV/M4A seç. Dosyalar `TermWave/Music` içine kopyalanır; asılları korunur. Zaten bu yönetilen klasördeyse yeniden kopyalanmaz. Aynı adlı başka bir dosya varsa numaralı yeni ad kullanılır.
-- **İnternetten:** Şarkı/sanatçı yazıp **Ara**. YouTube Music'in **Şarkılar** kategorisinde ilk 20 sonuca kadar gösterilir; genel YouTube/video araması bu sürümde yoktur. Sonuca tek tıklamak seçer ve kapağını gösterir. Sanatçı, albüm ve süreyi kontrol edip **İndir** düğmesine veya sonuç odaktayken Enter'a bas.
+- **İnternetten** seçeneğiyle şarkı veya sanatçı adını yazıp **Ara** düğmesine bas. TermWave önce YouTube Music'te en fazla 20 şarkıyı kontrol eder. Eşleşme varsa yalnız bu liste görünür. Bulamazsa aynı listenin başına **Bunu mu arıyordunuz?** başlığıyla en fazla beş YouTube önerisi ekler. Varsa ilk aramanın kalan kayıtlarını **Diğer sonuçlar** altında görürsün.
+- Sonuca tek tıklayarak kapağı, süreyi ve sanatçı ya da kanal bilgisini kontrol et. Başlıklar seçim almaz. Şarkıyı indirmek için **İndir** düğmesine veya sonuç odaktayken Enter'a bas.
+- İkinci arama sürerken **İptal / Kapat** ile ek aramayı durdurup ilk sonuçlarla devam edebilirsin. **Esc** pencereyi kapatır. Son başarılı aramayı 45 saniye içinde aynı metinle tekrarlarsan liste bellekten gelir.
 - Ses indirildikten sonra MP3 hazırlanır, başlık/sanatçı/albüm etiketleri yazılır ve kütüphaneye eklenir. Kaynağın zaten kayıplı sesini MP3'e çevirmek kaliteyi artırmaz. İlerleme ve **İptal** düğmesi vardır. Tamamlanmamış dosyalar çalma listesine girmez. Ses kaydı tamamlandıktan sonraki bir kapak/söz hatası şarkıyı silmez.
-- Tek şarkı eklendikten sonra söz araması otomatik açılır. Birden fazla yerel dosya eklediğinde her parça için aşağıdaki M yolunu kullanabilirsin.
+- İki kaynaktan da tek şarkı eklendiğinde söz araması otomatik açılır. Video başlığından şarkı ve sanatçı bilgisi tahmin edilir. Gerekirse aramayı düzeltebilirsin. Videodaki girişler sözlerin zamanlamasını kaydırabilir. Birden fazla yerel dosya eklediğinde her parça için aşağıdaki M yolunu kullanabilirsin.
 
 **Var olan bir şarkıya söz:** Listeden parçayı seç → **M → Söz bul / kaydet**. Sonuçlarda sanatçı, albüm, süre ve zamanlı/düz metin bilgisi vardır. Arama metnini düzeltebilirsin. Doğru kaydı seç → **Söz kaydet**. Seçtiğin sonuçta geçerli zamanlı söz varsa LRC, yoksa düz metin varsa TXT kaydedilir. Enstrümantal veya sözsüz sonuç mevcut sözleri silmez. Süre farkı 2 saniyeyi geçiyorsa uyarılır; benzer süre tek başına eşleşme garantisi değildir. Kayıtlar sen seçmeden kaydedilmez. Sözler bulunamazsa müzik çalmaya devam eder.
 
-YouTube Music'in resmî, sabit bir genel arama API'si kullanılmıyor; web istemcisinin yanıtları okunuyor. Servis değişikliği, bölge/hesap gereksinimi veya YouTube'un bot doğrulaması arama/indirmeyi engelleyebilir. Uygulama bu durumda hata gösterir, korumaları aşmaya çalışmaz. Genel YouTube'a sessizce geçilmez. LRCLIB sunucusu erişilebilir olmalıdır; API anahtarı gerekmez. İstek sınırı ve Retry-After bekleme süresi uygulanır.
+YouTube Music'in resmî, sabit bir genel arama API'si kullanılmıyor; web istemcisinin yanıtları okunuyor. Servis değişikliği, bölge/hesap gereksinimi veya YouTube'un bot doğrulaması arama/indirmeyi engelleyebilir. Uygulama bu durumda hata gösterir, korumaları aşmaya çalışmaz. İlk arama bir bağlantı hatasıyla kesilirse ikinci arama başlatılmaz. İkinci aramada hata olursa ilk sonuçlar korunur. LRCLIB sunucusu erişilebilir olmalıdır; API anahtarı gerekmez. İstek sınırı ve Retry-After bekleme süresi uygulanır.
 
 **Kurulum:** ZIP'in tamamını çıkar; `bin/online` klasöründeki yt-dlp, Deno, FFmpeg ve ffprobe uygulamayla birlikte gelir. Ayrı Python kurulumu gerekmez. Bu bileşenler internetten ekleme işlemlerinde çalışır; normal yerel çalma aynı ses motorunu kullanır. Bileşenler ve lisans/kaynak ayrıntıları `docs/ONLINE.md` içindedir.
 

@@ -108,7 +108,14 @@ class Session:
     def close(self):
         try:
             self.send("q")
-            self.process.wait(timeout=3)
+            # Continue reading while the player flushes its last SIXEL frame.
+            # Waiting on a full PTY can block the child or miss the closing
+            # synchronized-output sequence even on a successful exit.
+            deadline = time.monotonic() + 3
+            while self.process.poll() is None and time.monotonic() < deadline:
+                self.pump(.05)
+            self.process.wait(timeout=max(0, deadline-time.monotonic()))
+            self.pump(.5)
             assert self.process.returncode == 0
         finally:
             if self.process.poll() is None:

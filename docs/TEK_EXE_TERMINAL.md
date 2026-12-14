@@ -1,4 +1,4 @@
-# TermWave 0.10.1 • Terminal
+# TermWave 0.11.1 • Terminal
 
 Windows x64 için tek dosyalı terminal sürümünü açmak için `TermWave-Terminal.exe` dosyasına çift tıkla. Uygulama yeni açılan klasik konsolda Windows Terminal’in başlatma takma adını arar. Kullanılabilir bir takma ad bulamazsa mevcut konsolu kullanır. Açık bir terminalden çalıştırırsan o oturumda kalır. `--here` parametresi de bu oturumu korur.
 

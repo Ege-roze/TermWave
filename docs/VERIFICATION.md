@@ -1,6 +1,25 @@
-# TermWave 0.10.1 kontrol kaydı
+# TermWave 0.11.1 kontrol kaydı
 
-13 Aralık 2026
+14 Aralık 2026
+
+## 0.11.1 çevrimiçi arama ve seçim
+
+- 0.11.0 ile aynı sanal terminal denemesinde imleç dördüncü satırdayken ilk satırın bilgisi ile dördüncü satırın vurgusu ayrıştı. 0.11.1 ile fare hareketi seçimi değiştirmedi. Tekerlekten sonra ikinci satır hem vurgulandı hem de ayrıntılarda gösterildi. Söz seçimi de aynı yöntemle denetlendi.
+- Kontrollü yanıtlarla ek aramanın iptalinden sonra ilk sonuçların görünür ve seçilebilir kaldığı, Esc ile kapanış, hatadan sonra yeniden deneme ve tamamlanmış aramayı tekrarlarken ikinci bir yardımcı süreç açılmaması kontrol edildi. Önizleme sonrasında sunucudaki deneme kapağı kaldırıldı. İndirilen MP3 ile birlikte aynı kapak kaydedildi.
+- Konuk sanatçı notundan sonraki sürüm adları, açık sanatçı adı, karışık tireler, kanal bazında tekrarlar ve farklı kanallardaki aynı başlıklar için otomatik testler eklendi.
+- Linux sanal terminalinde canlı `Kevin MacLeod Carefree 1 hour` sorgusu beş video ve yirmi müzik sonucu verdi. İlk arama 28,65 saniye, aynı metnin 45 saniye içinde tekrar gönderilmesi 0,21 saniye sürdü. Bu tek ölçümde terminal testinin yaklaşık 0,2 saniyelik girdi beklemesi dahildir. Kullanılan yt-dlp sürümü 2026.12.06. Ağ gecikmesi değişebilir.
+- Gerçek yt-dlp, FFmpeg ve LAME ile yerel HTTP kaynağından M4A ve WebM dönüştürüldü. Her iki MP3 ayrıca çözüldü. Aynı adla kaydetme ve geçici klasör temizliği geçti.
+- İlk toplu koşuda 25 test geçti. Kapak testinde kapanıştaki son terminal çıktısının okunmadığı görüldü. Test aracı artık süreç kapanırken de çıktıyı okuyor. Aynı denetim korunarak kapak testi tekrar çalıştırıldı ve geçti.
+- Windows x64 sürümü çapraz derlendi. Fiziksel Windows Terminal, WASAPI ve YouTube üzerinden canlı ses indirme denenmedi.
+
+## 0.11.0 terminal sürümü
+
+- Linux Release derlemesinde 26 testin tamamı iki ayrı koşuda geçti. Komut `ctest --test-dir build --timeout 65 -j2 --output-on-failure`. İlk paralel koşuda üç grafik testi zamanlama veya kapanış sırasında takıldı. Bu üç test ikişerli koşularda geçti. Eski çevrimiçi test, sonuçla aynı metni içeren arama kutusuna tıklıyordu. Sanatçı adı ile arama yaparak hedef satırı tekilleştirdik.
+- `termwave_ui_youtube` gerçek terminal girdileri ve denetimli yanıtlarla eşleşme varsa ikinci aramanın yapılmadığını, başlıkların seçim almadığını, ok tuşlarının başlıkları atladığını, yalnız seçmenin indirme başlatmadığını, iptali ve hata sonrasında ilk sonuçların korunduğunu denetler. İndirilen parçanın otomatik söz araması ve seçilen LRC dosyası da kontrol edildi.
+- Canlı YouTube Music aramasında 20 sonuç ve bir kapak alındı. Ayrı bir canlı LRCLIB sorgusu 20 sonuç verdi. Linux'ta yavaş TLS bağlantısı için bağlantı sınırı 15 saniyeye çıkarıldı. İstek başına toplam sınır 30 saniye.
+- Terminal arayüzünde iki hizmet de canlıyken `Kevin MacLeod Carefree 1 hour` araması üstte beş video, altta yirmi müzik sonucu gösterdi. Bu denemede görülen köşeli parantez içi kısa çizgi için ayrıca başlık ayrıştırma testi eklendi.
+- `tests/download_pipeline.py` yerel HTTP sunucusuyla iki indirme adresini ve gerçek yt-dlp, FFmpeg ve LAME dönüşümünü sınar. M4A ve WebM örneklerinden çıkan MP3 dosyaları ayrıca çözüldü. Aynı adlı kayıtlar, kapaklar ve geçici klasörün temizliği denetlendi.
+- Windows x64 sürümü MinGW ile çapraz derlendi. Fiziksel Windows Terminal, WASAPI ve YouTube sunucusundan canlı ses indirme denenmedi. Linux'taki çevrimiçi kontrollerde yt-dlp 2026.12.12 kullanıldı. Windows paketinin yt-dlp sürümü 2026.12.06.
 
 ## 0.10.1 terminal sürümü
 

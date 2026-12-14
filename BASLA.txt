@@ -1,4 +1,4 @@
-TermWave 0.10.1 - Windows x64
+TermWave 0.11.1 - Windows x64
 
 Playlistler
 Playlist dugmesine tikla veya B'ye bas. Playlist olustur'u sec.
@@ -28,7 +28,8 @@ icin Gozat veya Sarki ekle > Bilgisayarimdan kullan.
 Listeyi kaydirmak secili sarkiyi ve Duraklat hedefini degistirmez.
 Uzun sarki adlari soldan kirpilmaz. Tek tik secim, cift tik calma.
 
-Sarki ekle > Bilgisayarimdan / Internetten (YouTube Music).
+Sarki ekle > Bilgisayarimdan / Internetten.
+Once YouTube Music aranir. Eslesme yoksa YouTube onerileri ustte gorunur.
 Arama sonucunu kapak, sanatci, album ve sureyle sec; Indir'e bas.
 Tek sarki eklenince soz aramasi acilir. Dogru sonucu secip Soz kaydet'e bas.
 Mevcut sarkilar: listeden sec > M > Soz bul / kaydet.

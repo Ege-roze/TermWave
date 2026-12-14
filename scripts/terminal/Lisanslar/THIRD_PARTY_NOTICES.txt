@@ -1,4 +1,4 @@
-TermWave 0.10.1 / Windows x64 portable edition
+TermWave 0.11.1 / Windows x64 portable edition
 
 Paths to third_party, codec, scripts, src and docs in these notices refer
 to Bilesenler.zip in this directory. The runtime files are in the main

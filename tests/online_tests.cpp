@@ -12,7 +12,8 @@ int main(int argc,char** argv) {
     if(argc>1 && std::string(argv[1])=="live") {
       auto music=search_music("Kevin MacLeod",{}); require(!music.empty(),"Live music empty");
       for(auto& m:music) std::cout<<m.id<<" | "<<m.title<<" | "<<m.artist<<" | "<<m.album<<" | "<<m.duration<<" | cover="<<!m.thumbnail.empty()<<'\n';
-      require(fetch_thumbnail(music.front(),{}).loaded,"Live thumbnail");
+      auto preview = fetch_thumbnail(music.front(),{});
+      require(preview && preview->art.loaded,"Live thumbnail");
       auto lyrics=search_lyrics("Still Alive Jonathan Coulton",0,{});
       std::cout<<"Live lyrics results: "<<lyrics.size()<<"\n";
       if(argc>2) {
@@ -22,6 +23,57 @@ int main(int argc,char** argv) {
       return 0;
     }
     const fs::path fixture=TERMWAVE_FIXTURES_DIR;
+    const std::vector<MusicMatch> songs{{"TestAudio00","İşte Böyle","Barış Manço"},
+                                        {"TestAudio01","Falling (feat. Guest)","Singer, Guest"}};
+    require(has_song_match("BARIS MANCO - iste böyle",songs),"Unicode artist first");
+    require(has_song_match("  İşte Böyle   (Official Audio)",songs),"title without production label");
+    require(has_song_match("Barış Manço",songs),"artist search");
+    require(has_song_match("Falling Singer",songs),"optional collaborator");
+    require(!has_song_match("İşte Böyle remix",songs),"different version");
+    require(!has_song_match("İşte Böyle Another Artist",songs),"wrong artist");
+    require(!has_song_match("New track",songs) && !has_song_match("Falling",{}),"missing title");
+    const std::vector<MusicMatch> remix{{"TestAudio02","Song (feat. Guest) [Remix]","Singer"}};
+    require(!has_song_match("Song",remix) && has_song_match("Singer - Song Remix",remix),"guest credit preserves version");
+    require(has_song_match("Falling ft. Guest",songs) && has_song_match("Falling featuring Guest",songs),"guest variants");
+    require(has_song_match("Song Remix",{{"TestAudio02","Song ft Guest - Remix","Singer"}}),"unbracketed credit with mix");
+    require(has_song_match("Baris Manco - Iste Boyle official video",songs),"presentation suffix");
+    require(!has_song_match("Manco - Iste Boyle",songs) && has_song_match("Falling - Singer",songs),"explicit artist identity");
+    auto labels=parse_video_matches(R"JSON({"entries":[
+      {"id":"TestVideo91","title":"Live Song","channel":"Channel"},
+      {"id":"TestVideo92","title":"Live Song","channel":"Channel"},
+      {"id":"TestVideo93","title":"Live Song","channel":"Other channel"},
+      {"id":"TestVideo94","title":"Artist – Song - Extended Mix"},
+      {"id":"TestVideo95","title":"Artist - Song - Official Audio"},
+      {"id":"TestVideo96","title":"Iste Boyle","channel":"Barış Manço"}]})JSON",songs);
+    require(labels.size()==4 && labels[1].channel=="Other channel","deduplicate uploads without merging channels");
+    require(labels[2].artist=="Artist" && labels[2].title=="Song - Extended Mix" &&
+            labels[3].title=="Song","mixed separators and production suffix");
+    auto videos=parse_video_matches(R"JSON({"entries":[null,
+      {"id":"TestAudio00","title":"Duplicate by ID"},
+      {"id":"TestVideo00","title":"Baris Manco - Iste Boyle"},
+      {"id":"TestVideo01","title":"Singer – New track (Remix) [Official Video]","channel":"Channel","duration":219.5,"url":"https://example.invalid"},
+      {"id":"TestVideo01","title":"Duplicate"},
+      {"id":"TestVideo02","title":"Unsplit name (Official Music Video)","uploader":"Unrelated channel"},
+      {"id":"TestVideo03","title":"Some song","uploader":"Artist - Topic"},
+      {"id":"TestVideo04","title":"Live","is_live":true},
+      {"id":"TestVideo05","title":"Future","live_status":"is_upcoming"},
+      {"id":"TestVideo06","title":"Unavailable","availability":"private"},
+      {"id":"BadId?../..","title":"Bad"}]})JSON",songs);
+    require(videos.size()==3 && videos[0].source==MusicSource::YouTube,"video filtering");
+    require(videos[0].title=="New track (Remix)" && videos[0].artist=="Singer" && videos[0].duration==219.5,"video title and artist");
+    require(videos[0].thumbnail=="https://i.ytimg.com/vi/TestVideo01/hqdefault.jpg","trusted thumbnail");
+    require(videos[1].title=="Unsplit name" && videos[1].artist.empty() && videos[1].channel=="Unrelated channel","no false artist");
+    require(videos[2].artist=="Artist" && parse_video_matches(R"({"entries":[]})",songs).empty(),"topic credit and empty data");
+    auto reversed=parse_video_matches(R"({"entries":[
+      {"id":"TestVideo10","ie_key":"YoutubeTab","title":"A playlist"},
+      {"id":"TestVideo11","ie_key":"Youtube","title":"Song - Artist","channel":"Artist"},
+      {"id":"TestVideo12","title":"Artist: Song","channel":"Uploader"}]})",songs);
+    require(reversed.size()==1 && reversed[0].title=="Song" && reversed[0].artist=="Artist","channel credit, reversed duplicate and non-video");
+    auto caption=parse_video_matches(R"({"entries":[{"id":"TestVideo13","title":"[ Song - Name ] 1 Hour"}]})",songs);
+    require(caption.size()==1 && caption[0].artist.empty() && caption[0].title=="[ Song - Name ] 1 Hour","bracketed caption is not a credit");
+    bool rejected=false;
+    try { parse_video_matches("{}",songs); } catch(const std::runtime_error&) { rejected=true; }
+    require(rejected,"invalid results");
     auto temp=fs::temp_directory_path()/ ("termwave-online-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     struct Cleanup {fs::path p;~Cleanup(){std::error_code ec;fs::remove_all(p,ec);}} cleanup{temp};
     fs::create_directories(temp/"music");fs::create_directories(temp/"other");

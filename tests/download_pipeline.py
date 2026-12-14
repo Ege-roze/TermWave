@@ -37,15 +37,24 @@ def main():
                 (tools/name).symlink_to((codecs/name).resolve())
             if shutil.which("deno"):(tools/"deno").symlink_to(shutil.which("deno"))
             wrapper=tools/"yt-dlp"
-            env=dict(os.environ,TERMWAVE_ONLINE_FIXTURES=str((fixtures/"online").resolve()),TERMWAVE_TOOLS_DIR=str(tools))
+            service = root/"online"
+            shutil.copytree(fixtures/"online",service)
+            env=dict(os.environ,TERMWAVE_ONLINE_FIXTURES=str(service),TERMWAVE_TOOLS_DIR=str(tools))
             for kind in ("m4a","webm"):
                 url=f"http://127.0.0.1:{server.server_port}/audio.{kind}"
+                if kind == "webm":
+                    (service/"music.json").write_text('{"contents":[]}')
+                host = "www" if kind == "webm" else "music"
                 wrapper.write_text("#!"+sys.executable+"\nimport os,sys\n"+
+                    "if sys.argv[-1].startswith('ytsearch'):\n"
+                    " print('{\"entries\":[{\"id\":\"TestVideo01\",\"title\":\"Kevin MacLeod - Test Song 0 (Official Video)\"}]}')\n"
+                    " sys.exit(0)\n"+
+                    f"assert sys.argv[-1].startswith('https://{host}.youtube.com/watch?v=')\n"+
                     f"os.execv({real_yt!r},[{real_yt!r}]+sys.argv[1:-1]+[{url!r}])\n")
                 wrapper.chmod(0o755)
                 p=subprocess.run([str(executable.resolve()),"live",str(music)],env=env,capture_output=True,text=True,timeout=90)
                 if p.returncode:raise RuntimeError(p.stdout+"\n"+p.stderr)
-                print(f"{kind}: actual yt-dlp download + minimal FFmpeg MP3 conversion + tags/cover/publish passed")
+                print(f"{host}.youtube.com routing, {kind}: actual yt-dlp download + minimal FFmpeg MP3 conversion + tags/cover/publish passed")
             tracks=list((music/"TermWave"/"Music").glob("*.mp3"))
             assert len(tracks)==2 and tracks[0].name!=tracks[1].name
             for path in tracks:

@@ -21,7 +21,7 @@
 #include <iostream>
 #include <utility>
 #include <mutex>
-#include <map>
+#include <deque>
 namespace tw {
 namespace {
 using namespace ftxui;
@@ -420,7 +420,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     std::vector<MusicMatch> music;
     std::vector<LyricMatch> lyrics;
     std::vector<Track> added;
-    std::string error;
+    std::string error, warning;
   };
   struct OnlineProgress { std::mutex mutex; std::string text; };
   auto online_progress = std::make_shared<OnlineProgress>();
@@ -434,18 +434,20 @@ int run_ui(Preferences prefs, AudioMode mode) {
   int music_selected = 0, match_selected = 0;
   std::optional<Track> lyric_target;
   double lyric_duration = 0;
-  Artwork preview_art;
-  std::future<std::pair<std::string, Artwork>> preview_job;
+  PreviewPtr current_preview;
+  const Artwork empty_preview;
+  std::future<PreviewPtr> preview_job;
   std::stop_source preview_stop;
   std::string preview_id;
   std::optional<MusicMatch> pending_preview;
-  std::map<std::string, Artwork> preview_cache;
+  std::deque<PreviewPtr> preview_cache;
+  std::chrono::steady_clock::time_point preview_due{};
   auto release_previews = [&] {
     preview_stop.request_stop();
     pending_preview.reset();
     preview_id.clear();
     preview_cache.clear();
-    preview_art = {};
+    current_preview.reset();
   };
   auto launch = [&](int kind, auto work) {
     if (online_job.valid()) return;
@@ -467,7 +469,9 @@ int run_ui(Preferences prefs, AudioMode mode) {
   auto begin_lyrics = [&](const Track& track) {
     release_previews();
     lyric_target = track; lyric_duration = read_audio_info(track.path).duration;
-    online_query = track.title + (track.artist == "Bilinmeyen sanatci" ? "" : " " + track.artist);
+    online_query = track.title;
+    if (!track.artist.empty() && track.artist != "Bilinmeyen sanatci" &&
+        online_query.size() + 1 + track.artist.size() <= 512) online_query += " " + track.artist;
     lyric_matches.clear(); lyric_entries.clear(); match_selected = 0;
     modal = 6; online_status = "Sozler araniyor...";
     launch(2, [q=online_query, length=lyric_duration](OnlineResult& result, std::stop_token token, Progress) { result.lyrics = search_lyrics(q,length,token); });
@@ -603,17 +607,40 @@ int run_ui(Preferences prefs, AudioMode mode) {
   }, button_style);
   Component music_input, matches_input, online_music_menu, online_lyrics_menu;
   auto request_preview = [&] {
-    preview_stop.request_stop(); pending_preview.reset(); preview_art = {}; preview_id.clear();
+    preview_stop.request_stop(); pending_preview.reset(); current_preview.reset(); preview_id.clear();
     if (music_selected < 0 || static_cast<std::size_t>(music_selected) >= music_matches.size()) return;
     const auto& match = music_matches[music_selected]; preview_id = match.id;
-    if (auto found = preview_cache.find(match.id); found != preview_cache.end()) preview_art = found->second;
-    else pending_preview = match;
+    auto found = std::find_if(preview_cache.begin(),preview_cache.end(),[&](const auto& p) {return p->id == match.id;});
+    if (found != preview_cache.end()) {
+      current_preview = *found;
+      preview_cache.erase(found);
+      preview_cache.push_front(current_preview);
+    } else if (!match.thumbnail.empty()) {
+      pending_preview = match;
+      preview_due = std::chrono::steady_clock::now() + std::chrono::milliseconds(120);
+    }
   };
+  // Only one search worker runs at a time. Keep one successful result set
+  // in this UI session, without storing searches on disk.
+  struct LastSearch {
+    std::string query;
+    std::vector<MusicMatch> rows;
+    std::chrono::steady_clock::time_point expires{};
+  };
+  auto last_search = std::make_shared<LastSearch>();
   auto music_search = [&] {
     if (online_job.valid()) return;
     music_entries.clear(); music_matches.clear(); preview_cache.clear(); request_preview();
-    music_selected = 0; online_status = "YouTube Music sarkilari araniyor...";
-    launch(1, [q=online_query](OnlineResult& r, std::stop_token token, Progress) { r.music = search_music(q,token); });
+    music_selected = 0; online_status = "Sarkilar araniyor...";
+    launch(1, [q=online_query,last_search](OnlineResult& r, std::stop_token token, Progress p) {
+      if (last_search->query == q && std::chrono::steady_clock::now() < last_search->expires) {
+        r.music = last_search->rows;
+        return;
+      }
+      r.music = search_music(q,token,p,&r.warning);
+      if (!token.stop_requested() && r.warning.empty() && !r.music.empty())
+        *last_search = {q,r.music,std::chrono::steady_clock::now()+std::chrono::seconds(45)};
+    });
   };
   auto music_options = single_line; music_options.on_enter = music_search;
   auto online_input_guard = [&](Event event) { return online_job.valid() && !event.is_mouse() && event != Event::Tab && event != Event::TabReverse && event != Event::Custom; };
@@ -627,11 +654,50 @@ int run_ui(Preferences prefs, AudioMode mode) {
   auto download_selected = [&] {
     if (online_job.valid() || music_selected < 0 || static_cast<std::size_t>(music_selected) >= music_matches.size()) return;
     online_status = "Indirme basliyor...";
-    launch(3, [match=music_matches[music_selected],folder=prefs.music_folder](OnlineResult& r, std::stop_token token, Progress p) { r.added.push_back(download_music(match,folder,token,p)); });
+    launch(3, [match=music_matches[music_selected],folder=prefs.music_folder,preview=current_preview](OnlineResult& r, std::stop_token token, Progress p) {
+      r.added.push_back(download_music(match,folder,token,p,preview));
+    });
   };
   auto music_menu_options = MenuOption::Vertical(); music_menu_options.on_change = request_preview;
   music_menu_options.on_enter = download_selected;
-  online_music_menu = Menu(&music_entries,&music_selected,music_menu_options);
+  // Headings belong to the layout only. All indices still point to tracks.
+  Box suggestions_box{}, others_box{}, music_box{}, lyrics_box{};
+  // FTXUI moves its hover focus independently from the active row. Show
+  // the row Enter/Download/Save would actually use, including after a wheel event.
+  auto result_row = [](const EntryState& entry, bool focused) {
+    auto row = text((entry.active ? "> " : "  ") + entry.label);
+    if (entry.active) row |= bold;
+    if (entry.active && focused) row |= inverted;
+    return row;
+  };
+  auto guard_results = [&](Event event, const Box& box) {
+    if (!event.is_mouse()) return online_job.valid() && event != Event::Tab && event != Event::TabReverse;
+    const auto& mouse = event.mouse();
+    if (!box.Contain(mouse.x,mouse.y)) return false;
+    return online_job.valid() || mouse.button == Mouse::None ||
+      (mouse.button == Mouse::Left && mouse.motion != Mouse::Pressed);
+  };
+  auto suggested = [&] {
+    return !music_matches.empty() && music_matches.front().source == MusicSource::YouTube;
+  };
+  music_menu_options.entries_option.transform = [&](const EntryState& entry) -> Element {
+    auto row = result_row(entry,online_music_menu->Focused());
+    if (!suggested()) return row;
+    if (entry.index == 0)
+      return vbox({text("Bunu mu arıyordunuz?") | bold | color(tint(art.accent)) | reflect(suggestions_box),row});
+    if (music_matches[entry.index].source != music_matches[entry.index-1].source)
+      return vbox({text("Diğer sonuçlar") | bold | reflect(others_box),row});
+    return row;
+  };
+  online_music_menu = CatchEvent(Menu(&music_entries,&music_selected,music_menu_options),[&](Event event) {
+    if (music_entries.empty()) return false;
+    if (guard_results(event,music_box)) return true;
+    if (!event.is_mouse() || !suggested()) return false;
+    const auto& mouse = event.mouse();
+    if (mouse.button != Mouse::Left && mouse.button != Mouse::None) return false;
+    return suggestions_box.Contain(mouse.x,mouse.y) ||
+      (music_matches.back().source == MusicSource::YouTubeMusic && others_box.Contain(mouse.x,mouse.y));
+  });
   auto download_button = Button("Indir", download_selected, button_style);
   auto online_cancel = [&] {
     if (online_job.valid()) { online_stop.request_stop(); online_status = "Islem iptal ediliyor..."; }
@@ -658,7 +724,12 @@ int run_ui(Preferences prefs, AudioMode mode) {
     status = online_status;
   };
   auto match_menu_options=MenuOption::Vertical(); match_menu_options.on_enter=save_selected_lyrics;
-  online_lyrics_menu=Menu(&lyric_entries,&match_selected,match_menu_options);
+  match_menu_options.entries_option.transform = [&](const EntryState& entry) {
+    return result_row(entry,online_lyrics_menu->Focused());
+  };
+  online_lyrics_menu=CatchEvent(Menu(&lyric_entries,&match_selected,match_menu_options),[&](Event event) {
+    return !lyric_entries.empty() && guard_results(event,lyrics_box);
+  });
   auto save_matches_button=Button("Soz kaydet",save_selected_lyrics,button_style);
   auto close_matches_button=Button("Iptal / Kapat",online_cancel,button_style);
   auto matches_panel=Container::Vertical({Container::Horizontal({matches_input,search_matches_button}),online_lyrics_menu,Container::Horizontal({save_matches_button,close_matches_button})});
@@ -758,7 +829,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     if (modal == playlist_modal) return playlist_panel.component->Render();
     toggle_label = audio.playing() && !selection_differs() ? "Duraklat" : "Oynat";
     auto header = hbox({text("  TERM") | bold | color(accent), text("WAVE  ") | bold,
-      text("LOCAL MUSIC / 0.10.1") | dim, filler(), playlist_button->Render(), mini_button->Render(), dims.dimx >= 80 ? text(audio.backend()) | dim : text("")});
+      text("LOCAL MUSIC / 0.11.1") | dim, filler(), playlist_button->Render(), mini_button->Render(), dims.dimx >= 80 ? text(audio.backend()) | dim : text("")});
     auto folder_row = playlist
       ? hbox({text(" " + playlist_label(playlist->name, dims.dimx - 33)) | color(accent) | bold | flex,
               edit_playlist_button->Render(), all_songs_button->Render()})
@@ -873,14 +944,22 @@ int run_ui(Preferences prefs, AudioMode mode) {
     if (modal == 5) {
       const MusicMatch* choice = music_selected>=0 && static_cast<std::size_t>(music_selected)<music_matches.size() ? &music_matches[music_selected] : nullptr;
       int rows = std::clamp(dims.dimy-16,3,10);
+      const auto& preview_art = current_preview ? current_preview->art : empty_preview;
       const bool real_preview=graphics.available() && preview_art.loaded && preview_art.image;
       auto picture = real_preview ? text("") | size(WIDTH,EQUAL,rows*2) | size(HEIGHT,EQUAL,rows) | reflect(cover_box) : cover_view(preview_art,rows);
       if (real_preview) frame_art=&preview_art;
-      auto choices=music_entries.empty() ? text(online_job.valid() ? "Araniyor..." : "Henuz sonuc yok.") | dim : online_music_menu->Render() | vscroll_indicator | frame | flex;
+      auto choices=music_entries.empty() ? text(online_job.valid() ? "Araniyor..." : "Henuz sonuc yok.") | dim : online_music_menu->Render() | vscroll_indicator | yframe | flex | reflect(music_box);
+      std::string detail;
+      if (choice) {
+        if (choice->source == MusicSource::YouTube)
+          detail = choice->channel.empty() ? "" : "Kanal: " + choice->channel + " / ";
+        else detail = "Album: " + (choice->album.empty()?"Belirtilmemis":choice->album) + " / ";
+        detail += choice->duration>0 ? clock_text(choice->duration) : "Sure bilinmiyor";
+      }
       auto panel=vbox({hbox({music_input->Render() | flex,search_music_button->Render()}),separator(),
         hbox({picture | center | size(WIDTH,EQUAL,rows*2+2),choices | flex}) | flex,
-        separator(),text(choice ? choice->title + " / " + choice->artist : "Bir sarki sec." ) | bold,
-        text(choice ? "Album: " + (choice->album.empty()?"Belirtilmemis":choice->album) + " / " + (choice->duration>0?clock_text(choice->duration):"Sure bilinmiyor") : "") | dim,
+        separator(),text(choice ? choice->title + (choice->artist.empty() ? "" : " / " + choice->artist) : "Bir sarki sec." ) | bold,
+        text(detail) | dim,
         paragraph(online_status) | size(HEIGHT,EQUAL,2) | color(accent),hbox({download_button->Render(),close_music_button->Render()})});
       return dbox({result | dim,window(text(" INTERNETTEN SARKI EKLE "),panel) | size(WIDTH,EQUAL,dims.dimx-4) | size(HEIGHT,EQUAL,dims.dimy-4) | clear_under | center});
     }
@@ -888,7 +967,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
       const LyricMatch* choice=match_selected>=0 && static_cast<std::size_t>(match_selected)<lyric_matches.size() ? &lyric_matches[match_selected] : nullptr;
       auto panel=vbox({text(lyric_target ? "Parca: " + lyric_target->title + " / " + clock_text(lyric_duration) : "") | bold,
         hbox({matches_input->Render() | flex,search_matches_button->Render()}),separator(),
-        lyric_entries.empty() ? text(online_job.valid()?"Araniyor...":"Sonuc yok. Aramayi degistirebilirsin.") | dim | flex : online_lyrics_menu->Render() | vscroll_indicator | frame | flex,
+        lyric_entries.empty() ? text(online_job.valid()?"Araniyor...":"Sonuc yok. Aramayi degistirebilirsin.") | dim | flex : online_lyrics_menu->Render() | vscroll_indicator | yframe | flex | reflect(lyrics_box),
         separator(),text(choice ? "Album: " + (choice->album.empty()?"Belirtilmemis":choice->album) : "Sanatciyi ve surumu kontrol ederek sec.") | dim,
         text(choice && lyric_duration>0 && choice->duration>0 && std::abs(choice->duration-lyric_duration)>2 ? "Sure farkli: bu kaydin sozleri sarkiyla uyusmayabilir." : "Zamanli soz varsa LRC; yoksa duz metin kaydedilir.") | color(choice && lyric_duration>0 && choice->duration>0 && std::abs(choice->duration-lyric_duration)>2 ? Color::Yellow : accent),
         text(choice ? choice->preview : "") | dim,paragraph(online_status) | size(HEIGHT,EQUAL,2) | color(accent),
@@ -943,10 +1022,16 @@ int run_ui(Preferences prefs, AudioMode mode) {
           auto loaded = online_job.get();
           const bool cancelled = online_stop.stop_requested();
           if (!loaded.error.empty()) online_status = loaded.error;
-          else if (loaded.kind == 1 && !cancelled) {
+          else if (loaded.kind == 1 && !close_when_done) {
+            if (cancelled) std::erase_if(loaded.music,[](const MusicMatch& m) {return m.source == MusicSource::YouTube;});
             music_matches = std::move(loaded.music); music_selected=0; music_entries.clear();
-            for (const auto& m : music_matches) music_entries.push_back(m.title + " - " + (m.artist.empty()?"Sanatci belirtilmemis":m.artist) + " / " + (m.duration>0?clock_text(m.duration):"?:??"));
-            online_status = music_entries.empty() ? "Sarki bulunamadi. Adi veya sanatciyi degistirerek ara." : std::to_string(music_entries.size()) + " sonuc. Kapagi ve albumu kontrol edip Indir'e bas.";
+            for (const auto& m : music_matches) {
+              const auto& credit = m.artist.empty() ? m.channel : m.artist;
+              music_entries.push_back(m.title + (credit.empty() ? "" : " - " + credit) + " / " + (m.duration>0?clock_text(m.duration):"?:??"));
+            }
+            online_status = music_entries.empty() ? "Sarki bulunamadi. Adi veya sanatciyi degistirerek ara." : std::to_string(music_entries.size()) + " sonuc. Kaydi kontrol edip Indir'e bas.";
+            if (!loaded.warning.empty()) online_status = loaded.warning;
+            if (cancelled) online_status = music_entries.empty() ? "Islem iptal edildi." : "Islem iptal edildi. Mevcut sonuclar gosteriliyor.";
             request_preview(); if (!music_entries.empty()) online_music_menu->TakeFocus();
           } else if (loaded.kind == 2 && !cancelled) {
             lyric_matches=std::move(loaded.lyrics); match_selected=0; lyric_entries.clear();
@@ -957,9 +1042,9 @@ int run_ui(Preferences prefs, AudioMode mode) {
             online_status = lyric_entries.empty() ? "Soz bulunamadi. Aramayi duzeltebilir veya daha sonra deneyebilirsin." : "Dogru sanatciyi ve surumu sec, sonra Soz kaydet'e bas.";
             if (!lyric_entries.empty()) online_lyrics_menu->TakeFocus(); else matches_input->TakeFocus();
           }
-          if (loaded.kind == 3 || loaded.kind == 4) {
-            // Always rescan: a cancelled multi-import may have committed earlier
-            // files. A completed audio download survives a subsequent cover error.
+          if ((loaded.kind == 3 && !loaded.added.empty()) || loaded.kind == 4) {
+            // A failed download publishes no track. A cancelled multi-import
+            // may have committed earlier files and still needs a rescan.
             folder_text=utf8(prefs.music_folder); load_folder();
             if (!loaded.added.empty()) {
               status = std::to_string(loaded.added.size()) + " sarki eklendi.";
@@ -974,18 +1059,17 @@ int run_ui(Preferences prefs, AudioMode mode) {
         }
       }
       if (preview_job.valid() && preview_job.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        auto [id, picture]=preview_job.get();
-        if (modal == 5 && id == preview_id && !preview_stop.stop_requested()) {
-          preview_art=picture;
-          if (picture.loaded) preview_cache[id]=std::move(picture);
+        auto picture=preview_job.get();
+        if (modal == 5 && picture && picture->id == preview_id && !preview_stop.stop_requested()) {
+          current_preview=picture;
+          preview_cache.push_front(std::move(picture));
+          if (preview_cache.size() > 6) preview_cache.pop_back();
         }
       }
-      if (!preview_job.valid() && pending_preview && modal == 5) {
+      if (!preview_job.valid() && pending_preview && modal == 5 && std::chrono::steady_clock::now() >= preview_due) {
         auto match=std::move(*pending_preview); pending_preview.reset(); preview_stop=std::stop_source{};
         preview_job=std::async(std::launch::async,[match,token=preview_stop.get_token()] {
-          Artwork picture;
-          try { picture=fetch_thumbnail(match,token); } catch (...) {}
-          return std::pair{match.id,std::move(picture)};
+          try { return fetch_thumbnail(match,token); } catch (...) { return PreviewPtr{}; }
         });
       }
       if (scanning.valid() && scanning.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {

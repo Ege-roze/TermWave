@@ -25,7 +25,7 @@ extern char** environ;
 namespace tw {
 namespace {
 void cancelled(std::stop_token stop) { if (stop.stop_requested()) throw std::runtime_error("Islem iptal edildi."); }
-constexpr auto agent = "TermWave/0.10.1 (https://github.com/Ege-roze)";
+constexpr auto agent = "TermWave/0.11.1 (https://github.com/Ege-roze)";
 #ifdef _WIN32
 struct Handle {
   HANDLE h = nullptr;
@@ -119,7 +119,9 @@ HttpResult http_get(const std::string& url, std::size_t limit, std::stop_token s
     curl_easy_setopt(curl.p, CURLOPT_POSTFIELDS, post.data());
     curl_easy_setopt(curl.p, CURLOPT_POSTFIELDSIZE, long(post.size()));
   }
-  curl_easy_setopt(curl.p, CURLOPT_CONNECTTIMEOUT, 5L);
+  // Allow time for the TLS handshake on a cold connection. The overall
+  // request deadline and the cancellation callback still apply.
+  curl_easy_setopt(curl.p, CURLOPT_CONNECTTIMEOUT, 15L);
   curl_easy_setopt(curl.p, CURLOPT_TIMEOUT, 30L);
   curl_easy_setopt(curl.p, CURLOPT_NOSIGNAL, 1L);
   curl_easy_setopt(curl.p, CURLOPT_FOLLOWLOCATION, 0L);
