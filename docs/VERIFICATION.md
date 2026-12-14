@@ -1,6 +1,12 @@
-# TermWave 0.11.1 kontrol kaydı
+# TermWave 0.11.2 kontrol kaydı
 
 14 Aralık 2026
+
+## 0.11.2 kapak altındaki şarkı adı
+
+- Aynı sanal terminal testi 0.11.1 arayüzünde başlığın sonunu göremedi. 0.11.2 ile 41 hücre genişliğindeki Japonca ve Latin harfli başlık, kapağın altındaki 34 hücrede sonuna kadar kaydı. Kütüphanedeki satırın tamamı sığdığı için o satır hareket etmedi. Duraklatınca başlık ilk konumuna döndü. Kısa başlık sabit kaldı.
+- 100 sütun ve 30 satırda daha uzun bir başlığın sonuna ulaşıp başa döndüğü görüldü. Kenarlıklar, sanatçı ve albüm satırları korundu. Kaydırma sırasında SIXEL kapağı silinmedi ve yeniden çizilmedi. Pencere 97 sütuna daraltılıp 124 sütuna genişletildiğinde başlık baştan göründü.
+- Arayüz denemeleri Linux üzerinde sanal terminalde yapıldı. Windows x64 sürümü çapraz derlendi. Fiziksel Windows Terminal üzerinde denenmedi.
 
 ## 0.11.1 çevrimiçi arama ve seçim
 

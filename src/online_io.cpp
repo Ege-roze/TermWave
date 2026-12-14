@@ -25,7 +25,7 @@ extern char** environ;
 namespace tw {
 namespace {
 void cancelled(std::stop_token stop) { if (stop.stop_requested()) throw std::runtime_error("Islem iptal edildi."); }
-constexpr auto agent = "TermWave/0.11.1 (https://github.com/Ege-roze)";
+constexpr auto agent = "TermWave/0.11.2 (https://github.com/Ege-roze)";
 #ifdef _WIN32
 struct Handle {
   HANDLE h = nullptr;

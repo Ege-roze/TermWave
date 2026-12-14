@@ -174,7 +174,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
   bool mini_mode = false, mini_list = false, mini_lyrics = false;
   int mini_player_columns = 44;
   MarqueeState playing_marquee;
-  MarqueeState mini_title_marquee;
+  MarqueeState cover_title_marquee;
   bool end_handled = false, show_help = false;
   int modal = 0;
   TerminalGraphics graphics;
@@ -265,7 +265,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     status = "Caliyor: " + library.tracks[index].title;
     last_library_click.reset();
     playing_marquee = {};
-    mini_title_marquee = {};
+    cover_title_marquee = {};
     reveal_track(index);
     if (modal == 2) {
       panel_timed_lyrics.clear();
@@ -789,6 +789,10 @@ int run_ui(Preferences prefs, AudioMode mode) {
     screen.SetSynchronizedOutput(graphics.synchronized_output());
     const auto* track = current ? &library.tracks[*current] : nullptr;
     const auto* playlist = active_playlist ? &playlists.lists()[*active_playlist] : nullptr;
+    auto cover_title = [&](const char* placeholder) {
+      return track ? marquee(track->title, cover_title_marquee, modal || show_help || !audio.playing())
+                   : text(placeholder);
+    };
     if (mini_mode) {
       if (dims.dimx < 28 || dims.dimy < 12) return vbox({text("TERMWAVE") | color(accent),
         text("Yazi boyutunu kucult."), full_button->Render()}) | border;
@@ -810,7 +814,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
           mini_lyrics ? hint | color(accent) : hint | dim, filler(), full_button->Render()}),
         (playlist ? vbox({text(playlist_label(playlist->name, player_width - 2)) | color(accent) | hcenter, filler()})
                   : filler()) | size(HEIGHT, EQUAL, top_padding), cover | hcenter, filler(),
-        marquee(track ? track->title : "Bir parca sec.", mini_title_marquee, !audio.playing()) | color(accent),
+        cover_title("Bir parca sec.") | color(accent),
         hbox({mini_previous->Render(), mini_toggle->Render(), mini_next->Render()}) | center,
         hbox({list_button->Render(), mini_sound | flex})};
       if (mini_lyrics) {
@@ -829,7 +833,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
     if (modal == playlist_modal) return playlist_panel.component->Render();
     toggle_label = audio.playing() && !selection_differs() ? "Duraklat" : "Oynat";
     auto header = hbox({text("  TERM") | bold | color(accent), text("WAVE  ") | bold,
-      text("LOCAL MUSIC / 0.11.1") | dim, filler(), playlist_button->Render(), mini_button->Render(), dims.dimx >= 80 ? text(audio.backend()) | dim : text("")});
+      text("LOCAL MUSIC / 0.11.2") | dim, filler(), playlist_button->Render(), mini_button->Render(), dims.dimx >= 80 ? text(audio.backend()) | dim : text("")});
     auto folder_row = playlist
       ? hbox({text(" " + playlist_label(playlist->name, dims.dimx - 33)) | color(accent) | bold | flex,
               edit_playlist_button->Render(), all_songs_button->Render()})
@@ -859,7 +863,7 @@ int run_ui(Preferences prefs, AudioMode mode) {
       // default backgrounds, allowing its pixels to leak through lyric text.
       auto cover = (paint_cover || modal || show_help) ? text("") | size(WIDTH, EQUAL, 34) | size(HEIGHT, EQUAL, cover_height) | reflect(cover_box) : cover_view(art, cover_height);
       Elements details{cover | center,
-        separator(), text(track ? track->title : "Muzigine yer ac.") | bold | color(accent),
+        separator(), cover_title("Muzigine yer ac.") | bold | color(accent),
         text(track ? track->artist : "Bir parca sec.") | dim};
       if (show_album) details.push_back(text(track->album) | dim);
       details.push_back(spectrum_view(bands, accent, spectrum_height) | center);

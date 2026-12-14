@@ -1,3 +1,7 @@
+## 0.11.2 — 14 Aralık 2026
+
+- Normal ekranda **Şimdi Çalan** bölümünde kapağın altına sığmayan şarkı adı sağdan sola kayar. Başlık listeye sığsa bile kapak altında sonuna kadar okunabilir. Kısa başlıklar, kapak, sanatçı ve albüm sabit kalır.
+
 ## 0.11.1 — 14 Aralık 2026
 
 - İnternetten şarkı eklerken beyaz satır, kapak ve İndir aynı kaydı izler. Fareyi satırın üzerine getirmek seçimi değiştirmez. Söz kaydederken de beyaz satır seçili sanatçıda kalır.

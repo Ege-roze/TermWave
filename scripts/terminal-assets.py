@@ -1,4 +1,4 @@
-"""Build 0.11.1 console resources from this checkout and the current MinGW player."""
+"""Build 0.11.2 console resources from this checkout and the current MinGW player."""
 from pathlib import Path
 import hashlib
 import io
@@ -30,7 +30,7 @@ def payloads():
     tools = ['termwave_ffmpeg.dll', 'online/deno.exe', 'online/yt-dlp.exe',
              'online/ffmpeg.exe', 'online/ffprobe.exe']
     player = Path('build-mingw/termwave.exe').read_bytes()
-    if not player.startswith(b'MZ') or b'TermWave 0.11.1' not in player:
+    if not player.startswith(b'MZ') or b'TermWave 0.11.2' not in player:
         raise ValueError('Missing or stale Windows terminal player')
     yield 'TermWave.exe', player
     checks = [sha(player) + '  TermWave.exe']
@@ -79,11 +79,11 @@ def compress(folder):
         items.append([name, index, len(data), sha(data), len(packed)])
     manifest = json.dumps(items, indent=1)
     (folder / 'assets.json').write_text(manifest)
-    release = '0.11.1-terminal-' + sha(manifest.encode())[:12]
+    release = '0.11.2-terminal-' + sha(manifest.encode())[:12]
     inc = f'static constexpr auto release = L"{release}";\nstatic constexpr Asset assets[] = {{\n'
     rc='''1 VERSIONINFO
-FILEVERSION 0,11,1,0
-PRODUCTVERSION 0,11,1,0
+FILEVERSION 0,11,2,0
+PRODUCTVERSION 0,11,2,0
 FILEOS 0x40004
 FILETYPE 1
 BEGIN
@@ -94,8 +94,8 @@ BEGIN
    VALUE "ProductName", "TermWave"
    VALUE "FileDescription", "TermWave - Terminal"
    VALUE "OriginalFilename", "TermWave-Terminal.exe"
-   VALUE "ProductVersion", "0.11.1"
-   VALUE "FileVersion", "0.11.1"
+   VALUE "ProductVersion", "0.11.2"
+   VALUE "FileVersion", "0.11.2"
   END
  END
  BLOCK "VarFileInfo"

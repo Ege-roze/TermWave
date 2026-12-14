@@ -1,4 +1,4 @@
-﻿TermWave 0.11.1   |   Windows x64   |   Kurulumsuz paket
+﻿TermWave 0.11.2   |   Windows x64   |   Kurulumsuz paket
 
 1. ZIP dosyasına sağ tıkla ve Tümünü ayıkla seçeneğini kullan.
 2. Çıkardığın TermWave klasöründeki TermWave.exe dosyasına çift tıkla.

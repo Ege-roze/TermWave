@@ -18,7 +18,7 @@ def verify():
     pe.parse_data_directories([1, 2])
     assert pe.FILE_HEADER.Machine == 0x8664 and pe.OPTIONAL_HEADER.Subsystem == 3
     info = pe.VS_FIXEDFILEINFO[0]
-    assert info.FileVersionMS == 11 and info.FileVersionLS == 1 << 16
+    assert info.FileVersionMS == 11 and info.FileVersionLS == 2 << 16
     systems = {dll.dll.decode().lower() for dll in pe.DIRECTORY_ENTRY_IMPORT}
     assert not any(name.startswith(('libgcc','libwinpthread','libstdc++','vcruntime','msvcp')) for name in systems)
     manifest = json.loads((folder/'assets.json').read_text())
@@ -33,7 +33,7 @@ def verify():
         hashes[name] = digest
         if name == 'TermWave.exe':
             assert data == Path('build-mingw/termwave.exe').read_bytes()
-            assert b'TermWave 0.11.1' in data and b'LOCAL MUSIC / 0.11.1' in data
+            assert b'TermWave 0.11.2' in data and b'LOCAL MUSIC / 0.11.2' in data
         if name.endswith('.zip'):
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 for filename in archive.namelist():
@@ -42,9 +42,9 @@ def verify():
             for line in data.decode().splitlines():
                 expected, path = line.split('  ', 1)
                 assert hashes[path] == expected, path
-    assert b'LOCAL MUSIC / 0.11.1' in exe.read_bytes()
+    assert b'LOCAL MUSIC / 0.11.2' in exe.read_bytes()
     assert 'CMakeFiles/termwave.dir/src/ui.cpp.obj' in (folder / 'console.map').read_text()
-    print('PE x64 console 0.11.1, verified all 26 resources, source, vendor archives and portable player')
+    print('PE x64 console 0.11.2, verified all 26 resources, source, vendor archives and portable player')
     print('Imports:', ', '.join(sorted(systems)))
     print(sha(exe.read_bytes()), exe)
 

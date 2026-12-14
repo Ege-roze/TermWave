@@ -1,4 +1,4 @@
-# TermWave 0.11.1
+# TermWave 0.11.2
 
 Tek dosya kullanıyorsan [terminal sürümü kılavuzuna](docs/TEK_EXE_TERMINAL.md) bak. [Değişiklikler](docs/CHANGELOG.md) ve [testler](docs/VERIFICATION.md) ayrı dosyalarda.
 
@@ -30,7 +30,9 @@ Zamanlı sözler çalan parçayı takip eder. Uzun dizeler aynı satırda parça
 
 Önceki, oynat/duraklat, sonraki ve ses kontrollerini fareyle kullan. Ses çubuğunun solundaki **Liste**, pencereyi sola genişletir ve seçili parçayı gösterir. Tek tık seçer, çift tık çalar. Fare tekerleği yalnızca listeyi kaydırır. **Liste**'ye tekrar basınca panel kapanır.
 
-Normal ve mini kütüphanede yalnız **çalan parçanın** başlık/sanatçı metni satıra sığmıyorsa kısa bir beklemeden sonra sağdan sola akar, sonunda bekleyip başa döner. Diğer satırlar, seçili olsalar bile sabit kalır. Parça değişince önceki satır başa döner. Sığan metin hareket etmez. Çalan parçanın ▶ işareti ve rengi korunur; akış satır seçimini değiştirmez. Mini kapağın altındaki uzun parça adı da akar.
+Normal ve mini oynatıcıda **çalan parçanın** adı kapağın altına sığmıyorsa kısa bir beklemeden sonra sağdan sola akar. Metnin sonunda biraz bekleyip başa döner. Kapak, sanatçı ve albüm yerinde kalır.
+
+Kütüphane satırı kendi genişliğine göre kayar. Parçanın adı kapak altında kayarken listeye sığıyorsa orada sabit kalır. Listede yalnız çalan parçanın başlığı ve sanatçısı kayabilir. ▶ işareti ve satır rengi korunur. Başka bir satırı seçmek kaydırmayı etkilemez.
 
 Windows pencere kontrolü aktif pencerenin gerçekten TermWave'e ait olduğunu doğrular. Profil uygulama başlığını bastırıyorsa doğrulama başarısız olabilir; bu durumda normal görünümde hata gösterilir. Aynı Windows Terminal penceresinde başka sekmeye geçmek mini modu bırakır ve ortak pencerenin boyut kilidini kaldırır. Windows boyutlandırma kodu çapraz derlendi; fiziksel Windows Terminal testi bu ortamda yapılamadı. Linux testleri mini yerleşimi, kontrolleri ve görsel akışı doğrular; Linux kaynak derlemesi pencere boyutunu kilitlemez.
 

@@ -1,4 +1,4 @@
-// Console entry. The regular 0.11.1 player owns rendering, input and playback.
+// Console entry. The regular 0.11.2 player owns rendering, input and playback.
 #include "resources.hpp"
 #include <windows.h>
 #include <shlobj.h>

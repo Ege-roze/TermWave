@@ -14,9 +14,9 @@ int run(const std::vector<std::string>& args) {
   bool list = false, explicit_folder = false;
   for (std::size_t i = 1; i < args.size(); ++i) {
     const auto& arg = args[i];
-    if (arg == "--version") { std::cout << "TermWave 0.11.1\n"; return 0; }
+    if (arg == "--version") { std::cout << "TermWave 0.11.2\n"; return 0; }
     if (arg == "--help" || arg == "-h") {
-      std::cout << "TermWave 0.11.1 - Yerel terminal muzik calar\n\n"
+      std::cout << "TermWave 0.11.2 - Yerel terminal muzik calar\n\n"
         "  termwave [muzik-klasoru] [--exclusive | --shared] [--list]\n"
         "  termwave --help | --version\n\n"
         "MP3 / FLAC / WAV / M4A (ALAC veya AAC). Windows'ta WASAPI; varsayilan paylasimli cikis.\n"
