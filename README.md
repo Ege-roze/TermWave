@@ -11,7 +11,7 @@ Windows Terminal için C++ müzik çalar. Playlistler, mini oynatıcı, albüm k
 
 ## v0.11.1 yenilikleri
 
-- YouTube Music'te uygun eşleşme bulunamazsa YouTube önerileri gösterilir. Her iki kaynaktan MP3 indirme ve otomatik söz araması desteklenir (v0.11.0).
+- Aranan şarkı birincil kaynakta bulunamazsa alternatif kaynak otomatik olarak taranır ve uygun sonuçlar gösterilir. Her iki kaynaktan MP3 indirme ve otomatik söz araması desteklenir (v0.11.0).
 - Arama sonuçlarında seçim, kapak önizlemesi ve indirme davranışı düzeltildi.
 - Arama önbelleği, kapak istekleri ve kütüphane taraması optimize edildi.
 
